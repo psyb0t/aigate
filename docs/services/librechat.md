@@ -9,7 +9,7 @@ Web UI for LLM interaction at `/librechat/`. Pre-configured with all LiteLLM mod
 
 ### Authentication
 
-LibreChat has its own email/password authentication — no basic auth (SPAs and basic auth are incompatible due to Authorization header collision). The first registered user automatically becomes admin. After creating your account, set `LIBRECHAT_ALLOW_REGISTRATION=false` in `.env` and restart to lock registration.
+LibreChat has its own email/password authentication, no basic auth (SPAs and basic auth are incompatible due to Authorization header collision). The first registered user automatically becomes admin. After creating your account, set `LIBRECHAT_ALLOW_REGISTRATION=false` in `.env` and restart to lock registration.
 
 ### MCP tools integration
 
@@ -21,9 +21,9 @@ All MCP tools from the LiteLLM aggregated endpoint are available in LibreChat co
 | ------------------------------------- | ---------------------------------------- | -------------------------------------------- |
 | `LIBRECHAT_DOMAIN_CLIENT`             | `http://librechat:3080/librechat`        | Public URL for client (sets `<base href>`)   |
 | `LIBRECHAT_DOMAIN_SERVER`             | `http://librechat:3080/librechat`        | Public URL for server API                    |
-| `LIBRECHAT_CREDS_KEY`                 | —                                        | Encryption key for stored credentials (64 hex chars) |
-| `LIBRECHAT_CREDS_IV`                  | —                                        | Encryption IV (32 hex chars)                 |
-| `LIBRECHAT_JWT_SECRET`                | —                                        | JWT signing secret                           |
+| `LIBRECHAT_CREDS_KEY`                 | Unset | Encryption key for stored credentials (64 hex chars) |
+| `LIBRECHAT_CREDS_IV`                  | Unset | Encryption IV (32 hex chars)                 |
+| `LIBRECHAT_JWT_SECRET`                | Unset | JWT signing secret                           |
 | `LIBRECHAT_TITLE_MODEL`               | `groq-gpt-oss-120b`                      | Model for auto-titling conversations         |
 | `LIBRECHAT_ALLOW_REGISTRATION`        | `true`                                   | Set to `false` after creating admin account  |
 | `LIBRECHAT_ALLOW_EMAIL_LOGIN`         | `true`                                   | Enable email/password login                  |
@@ -53,7 +53,7 @@ Enable with `LIBRECHAT=1` in `.env`. Access at `http://localhost:4000/librechat/
 ### First-time setup
 
 1. Navigate to `http://localhost:4000/librechat/`
-2. Register an account — the first user automatically becomes admin
+2. Register an account. The first user automatically becomes admin
 3. Set `LIBRECHAT_ALLOW_REGISTRATION=false` in `.env` and restart (`docker compose restart librechat`) to lock registration
 
 ### What's pre-configured
@@ -65,7 +65,7 @@ Enable with `LIBRECHAT=1` in `.env`. Access at `http://localhost:4000/librechat/
 
 ### Configuration
 
-All settings are customizable via `.env` — see [the LibreChat service page](librechat.md) for the full list of environment variables.
+All settings are customizable via `.env`. See [the LibreChat service page](librechat.md) for the full list of environment variables.
 
 The LibreChat config file at `librechat/librechat.yaml` controls endpoints, MCP servers, and interface settings. Edit it directly for advanced customization (e.g. adding more MCP servers, changing interface options).
 

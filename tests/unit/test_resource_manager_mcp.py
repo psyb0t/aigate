@@ -111,20 +111,51 @@ class ImagiesEngineControlTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(requests), 1)
 
 
-    async def test_unload_returns_the_engine_status(self) -> None:
+    async def test_unload_prefers_bulk_and_falls_back_only_when_missing(self) -> None:
         base = "http://imagies:7234"
-        for status in (204, 404, 409):
+        for status in (200, 404, 405, 409, 503):
             with self.subTest(status=status):
                 requests = []
 
                 def handle(request):
                     requests.append((request.method, request.url.path))
-                    return httpx.Response(status if len(requests) == 1 else 200)
+                    return httpx.Response(status if len(requests) == 1 else 204)
 
                 async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
                     response = await rm._unload_imagies_model(client, base)
-                self.assertEqual(requests, [("DELETE", "/v1/generation/engines/sdcpp/model")])
-                self.assertEqual(response.status_code, status)
+                expected_requests = [("POST", "/v1/unload")]
+                if status in (404, 405):
+                    expected_requests.append(("DELETE", "/v1/generation/engines/sdcpp/model"))
+                self.assertEqual(requests, expected_requests)
+                self.assertEqual(response.status_code, 204 if len(requests) == 2 else status)
+
+
+class MediaBulkUnloadTest(unittest.IsolatedAsyncioTestCase):
+    async def test_talkies_falls_back_to_legacy_bulk_with_bearer_auth(self) -> None:
+        base = "http://talkies:8000"
+        for status, paths in (
+            (200, ["/v1/unload"]),
+            (409, ["/v1/unload"]),
+            (404, ["/v1/unload", "/unload"]),
+            (405, ["/v1/unload", "/unload"]),
+        ):
+            with self.subTest(status=status):
+                requests = []
+
+                def handle(request):
+                    requests.append(request)
+                    first = len(requests) == 1
+                    return httpx.Response(status if first else 200, json={"unloaded": []})
+
+                client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+                with patch.object(rm.httpx, "AsyncClient", return_value=client):
+                    handled = await rm._unload_via_bulk(
+                        base, "cpu-talkies", "test-token", legacy_path="/unload",
+                    )
+                self.assertTrue(handled)
+                self.assertEqual([request.url.path for request in requests], paths)
+                for request in requests:
+                    self.assertEqual(request.headers["Authorization"], "Bearer test-token")
 
 
 class LlamacppUnloadTest(unittest.IsolatedAsyncioTestCase):

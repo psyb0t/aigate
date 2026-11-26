@@ -36,9 +36,9 @@ Kokoro (CPU + CUDA TTS) is intentionally NOT in any group — Kokoro-FastAPI
 has no unload endpoint and the model is tiny (~80MB VRAM), so it coexists
 without needing cross-service eviction.
 
-Unloading uses DELETE /api/ps/{model_id} where supported (talkies), which
-evicts the model from memory but keeps weights on disk — next request
-auto-reloads.
+Media services use POST /v1/unload to stop resident model workers. Older
+images use their original unload routes. The next request can reload the
+weights from disk.
 """
 
 import asyncio
@@ -194,9 +194,14 @@ async def _unload_cpu_llm():
 _IMAGIES_CUDA_URL = "http://imagies-cuda:7234"
 _IMAGIES_CPU_URL = "http://imagies:7234"
 _IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
+_MEDIA_UNLOAD_PATH = "/v1/unload"
+_UNLOAD_UNSUPPORTED = frozenset({404, 405})
 
 
 async def _unload_imagies_model(client: httpx.AsyncClient, base_url: str) -> httpx.Response:
+    response = await client.post(f"{base_url}{_MEDIA_UNLOAD_PATH}")
+    if response.status_code not in _UNLOAD_UNSUPPORTED:
+        return response
     return await client.delete(f"{base_url}{_IMAGIES_MODEL_PATH}")
 
 
@@ -206,9 +211,11 @@ async def _unload_cuda_img():
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
             r = await _unload_imagies_model(client, _IMAGIES_CUDA_URL)
-            logger.warning(
-                "[resource_manager] cuda-img unloaded, status=%s", r.status_code
-            )
+            if r.status_code == 409:
+                logger.warning("[resource_manager] cuda-img: busy, skipped unload")
+                return
+            r.raise_for_status()
+            logger.warning("[resource_manager] cuda-img unloaded, status=%s", r.status_code)
         except Exception as e:
             logger.warning("[resource_manager] cuda-img unload error: %s", e)
 
@@ -219,9 +226,11 @@ async def _unload_cpu_img():
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
             r = await _unload_imagies_model(client, _IMAGIES_CPU_URL)
-            logger.warning(
-                "[resource_manager] cpu-img unloaded, status=%s", r.status_code
-            )
+            if r.status_code == 409:
+                logger.warning("[resource_manager] cpu-img: busy, skipped unload")
+                return
+            r.raise_for_status()
+            logger.warning("[resource_manager] cpu-img unloaded, status=%s", r.status_code)
         except Exception as e:
             logger.warning("[resource_manager] cpu-img unload error: %s", e)
 
@@ -339,6 +348,10 @@ async def _unload_via_api_ps(
 async def _unload_cuda_stt_talkies():
     """Unload CUDA STT models from talkies-cuda to free VRAM."""
     logger.warning("[resource_manager] unloading cuda-stt-talkies models")
+    if await _unload_via_bulk(
+        _TALKIES_CUDA_URL, "cuda-stt-talkies", _TALKIES_CUDA_AUTH_TOKEN, legacy_path="/unload",
+    ):
+        return
     await _unload_via_api_ps(
         _TALKIES_CUDA_URL,
         "cuda-stt-talkies",
@@ -350,6 +363,10 @@ async def _unload_cuda_stt_talkies():
 async def _unload_cpu_stt_talkies():
     """Unload CPU STT models from talkies to free RAM."""
     logger.warning("[resource_manager] unloading cpu-stt-talkies models")
+    if await _unload_via_bulk(
+        _TALKIES_CPU_URL, "cpu-stt-talkies", _TALKIES_AUTH_TOKEN, legacy_path="/unload",
+    ):
+        return
     await _unload_via_api_ps(
         _TALKIES_CPU_URL,
         "cpu-stt-talkies",
@@ -434,29 +451,31 @@ def _aigate_bearer_headers() -> dict:
     return {"Authorization": f"Bearer {tok}"} if tok else {}
 
 
-async def _unload_via_bulk(base_url: str, group: str) -> None:
-    """Unload every engine via POST /v1/unload (audiolla contract)."""
+async def _unload_via_bulk(
+    base_url: str, group: str, auth_token: str | None = None,
+    *, legacy_path: str | None = None,
+) -> bool:
+    """Return False only when the service needs its old unload API."""
+    headers = _aigate_bearer_headers() if auth_token is None else {}
+    if auth_token:
+        headers["Authorization"] = f"Bearer {auth_token}"
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await client.post(
-                f"{base_url}/v1/unload", headers=_aigate_bearer_headers()
+            response = await client.post(f"{base_url}{_MEDIA_UNLOAD_PATH}", headers=headers)
+            if response.status_code in _UNLOAD_UNSUPPORTED and legacy_path is not None:
+                response = await client.post(f"{base_url}{legacy_path}", headers=headers)
+            if response.status_code in _UNLOAD_UNSUPPORTED:
+                return False
+            if response.status_code == 409:
+                logger.warning("[resource_manager] %s: busy, skipped unload", group)
+                return True
+            response.raise_for_status()
+            logger.warning(
+                "[resource_manager] %s: unloaded %s", group, response.json()["unloaded"]
             )
-            if r.status_code == 200:
-                unloaded = r.json().get("unloaded", [])
-                if unloaded:
-                    logger.warning(
-                        "[resource_manager] %s: unloaded %s", group, unloaded
-                    )
-                else:
-                    logger.warning(
-                        "[resource_manager] %s: no engines were loaded", group
-                    )
-            else:
-                logger.warning(
-                    "[resource_manager] %s: unload status=%s", group, r.status_code
-                )
-        except Exception as e:
-            logger.warning("[resource_manager] %s unload error: %s", group, e)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            logger.warning("[resource_manager] %s unload error: %s", group, exc)
+    return True
 
 
 async def _unload_cuda_audiolla():
@@ -471,12 +490,7 @@ async def _unload_cpu_audiolla():
     await _unload_via_bulk(_AUDIOLLA_CPU_URL, "cpu-audiolla")
 
 
-# flickies — no bulk unload endpoint. Enumerate loaded engines via
-# GET /v1/engines then DELETE /v1/engines/{slug} for each with
-# `loaded: true`. Slugs match the engine catalog: wav2lip, wav2lip-gan,
-# latentsync-1.5, gfpgan (as of flickies v0.3.0). When new engines land
-# upstream they'll appear automatically since we enumerate live rather
-# than hard-code slugs.
+# Legacy Flickies images require per-engine eviction.
 _FLICKIES_CUDA_URL = "http://flickies-cuda:8000"
 _FLICKIES_CPU_URL = "http://flickies:8000"
 
@@ -507,7 +521,7 @@ async def _unload_via_engines_delete(base_url: str, group: str) -> None:
                     dr = await client.delete(
                         f"{base_url}/v1/engines/{slug}", headers=headers
                     )
-                    if dr.status_code == 200:
+                    if dr.is_success:
                         logger.warning(
                             "[resource_manager] %s: unloaded %s", group, slug
                         )
@@ -536,13 +550,15 @@ async def _unload_via_engines_delete(base_url: str, group: str) -> None:
 async def _unload_cuda_flickies():
     """Evict every engine loaded on flickies-cuda to free VRAM."""
     logger.warning("[resource_manager] unloading cuda-flickies engines")
-    await _unload_via_engines_delete(_FLICKIES_CUDA_URL, "cuda-flickies")
+    if not await _unload_via_bulk(_FLICKIES_CUDA_URL, "cuda-flickies"):
+        await _unload_via_engines_delete(_FLICKIES_CUDA_URL, "cuda-flickies")
 
 
 async def _unload_cpu_flickies():
     """Evict every engine loaded on flickies to free RAM."""
     logger.warning("[resource_manager] unloading cpu-flickies engines")
-    await _unload_via_engines_delete(_FLICKIES_CPU_URL, "cpu-flickies")
+    if not await _unload_via_bulk(_FLICKIES_CPU_URL, "cpu-flickies"):
+        await _unload_via_engines_delete(_FLICKIES_CPU_URL, "cpu-flickies")
 
 
 # predictalot + decidealot: POST /v1/models/unload releases every resident

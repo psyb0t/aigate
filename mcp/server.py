@@ -923,6 +923,7 @@ DECIDEALOT_URL = os.environ.get("DECIDEALOT_URL", "http://decidealot:8080")
 AIGATE_TOKEN = os.environ.get("AIGATE_TOKEN", "")
 PREDICTALOT_AUTH_TOKEN = os.environ.get("PREDICTALOT_AUTH_TOKEN", "")
 DECIDEALOT_AUTH_TOKEN = os.environ.get("DECIDEALOT_AUTH_TOKEN", "")
+MEDIA_UNLOAD_PATH = "/v1/unload"
 MODELS_UNLOAD_PATH = "/v1/models/unload"
 _IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 
@@ -952,12 +953,36 @@ async def _unload_ollama(client: httpx.AsyncClient, base: str) -> dict:
         return {"status": "error", "error": str(exc)}
 
 
-async def _unload_imagies(client: httpx.AsyncClient, base: str) -> dict:
-    """Unload the model from Imagies' generation engine."""
+async def _unload_media(
+    client: httpx.AsyncClient, base: str, headers: dict[str, str] | None = None,
+    *, path: str = MEDIA_UNLOAD_PATH,
+) -> dict | None:
     try:
-        r = await client.delete(f"{base}{_IMAGIES_MODEL_PATH}")
-        return {"status": "ok" if r.is_success else "error", "http": r.status_code}
-    except Exception as exc:
+        response = await client.post(f"{base}{path}", headers=headers)
+        if response.status_code in (404, 405):
+            return None
+        if response.status_code == 409:
+            return {"status": "busy", "http": 409}
+        if not response.is_success:
+            return {"status": "error", "http": response.status_code}
+        unloaded = response.json()["unloaded"]
+        if not isinstance(unloaded, list) or not all(isinstance(x, str) for x in unloaded):
+            raise ValueError("invalid unload response")
+        return {"status": "ok" if unloaded else "empty", "unloaded": unloaded}
+    except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
+        return {"status": "error", "error": str(exc)}
+
+
+async def _unload_imagies(client: httpx.AsyncClient, base: str) -> dict:
+    result = await _unload_media(client, base)
+    if result is not None:
+        return result
+    try:
+        response = await client.delete(f"{base}{_IMAGIES_MODEL_PATH}")
+        if response.status_code == 409:
+            return {"status": "busy", "http": 409}
+        return {"status": "ok" if response.is_success else "error", "http": response.status_code}
+    except httpx.HTTPError as exc:
         return {"status": "error", "error": str(exc)}
 
 
@@ -984,44 +1009,48 @@ async def _unload_api_ps(
         return {"status": "error", "error": str(exc)}
 
 
+async def _unload_talkies(
+    client: httpx.AsyncClient, base: str, headers: dict[str, str],
+) -> dict:
+    result = await _unload_media(client, base, headers)
+    if result is None:
+        result = await _unload_media(client, base, headers, path="/unload")
+    return result if result is not None else await _unload_api_ps(client, base, headers)
+
+
 async def _unload_talkies_cpu(client: httpx.AsyncClient, base: str) -> dict:
-    return await _unload_api_ps(client, base, _talkies_headers(False))
+    return await _unload_talkies(client, base, _talkies_headers(False))
 
 
 async def _unload_talkies_cuda(client: httpx.AsyncClient, base: str) -> dict:
-    return await _unload_api_ps(client, base, _talkies_headers(True))
+    return await _unload_talkies(client, base, _talkies_headers(True))
 
 
 async def _unload_audiolla(client: httpx.AsyncClient, base: str) -> dict:
-    """audiolla: POST /v1/unload evicts every loaded engine."""
-    try:
-        r = await client.post(f"{base}/v1/unload", headers=_bearer_headers())
-        if r.status_code != 200:
-            return {"status": "error", "http": r.status_code}
-        return {"status": "ok", "unloaded": r.json().get("unloaded", [])}
-    except Exception as exc:
-        return {"status": "error", "error": str(exc)}
+    result = await _unload_media(client, base, _bearer_headers())
+    return result if result is not None else {"status": "error", "error": "unload unavailable"}
 
 
 async def _unload_flickies(client: httpx.AsyncClient, base: str) -> dict:
-    """flickies: enumerate GET /v1/engines, DELETE loaded ones."""
+    headers = _bearer_headers()
+    result = await _unload_media(client, base, headers)
+    if result is not None:
+        return result
     try:
-        headers = _bearer_headers()
-        r = await client.get(f"{base}/v1/engines", headers=headers)
-        r.raise_for_status()
-        engines = r.json().get("engines", [])
-        loaded = [e["slug"] for e in engines if e.get("loaded")]
-        if not loaded:
-            return {"status": "empty", "unloaded": []}
+        response = await client.get(f"{base}/v1/engines", headers=headers)
+        response.raise_for_status()
         unloaded = []
-        for slug in loaded:
-            dr = await client.delete(
-                f"{base}/v1/engines/{slug}", headers=headers,
-            )
-            if dr.status_code == 200:
-                unloaded.append(slug)
-        return {"status": "ok", "unloaded": unloaded}
-    except Exception as exc:
+        for engine in response.json().get("engines", []):
+            if not engine.get("loaded"):
+                continue
+            slug = engine["slug"]
+            deleted = await client.delete(f"{base}/v1/engines/{slug}", headers=headers)
+            if deleted.status_code == 409:
+                return {"status": "busy", "http": 409}
+            deleted.raise_for_status()
+            unloaded.append(slug)
+        return {"status": "ok" if unloaded else "empty", "unloaded": unloaded}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         return {"status": "error", "error": str(exc)}
 
 

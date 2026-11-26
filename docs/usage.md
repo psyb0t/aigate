@@ -33,10 +33,10 @@ The service index links to recipes for [speech and transcription](services/talki
 ## Queue a request
 
 
-Any request sent through `/q/` is queued and processed in the background — useful for long-running inference that would otherwise time out.
+Use `/q/` to queue long-running requests. The gateway returns a job ID immediately and processes the request in the background.
 
 ```bash
-# submit — returns instantly with a job ID
+# Submit and get a job ID
 curl http://localhost:4000/q/v1/chat/completions \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
@@ -71,6 +71,6 @@ Configurable via `.env`:
 | `PROXQ_RETRY_DELAY`            | `30s`   | Delay between retries (0 = exponential backoff)               |
 | `PROXQ_MAX_BODY_SIZE`          | `10MB`  | Max request body size for queued requests                     |
 | `PROXQ_DIRECT_PROXY_THRESHOLD` | `10MB`  | Bodies larger than this bypass the queue                      |
-| `PROXQ_CACHE_MODE`             | `none`  | `none`, `memory` (LRU), or `redis` — cache upstream responses |
+| `PROXQ_CACHE_MODE`             | `none`  | `none`, `memory` (LRU), or `redis`, cache upstream responses |
 | `PROXQ_CACHE_TTL`              | `5m`    | How long cached responses stay fresh                          |
 | `PROXQ_CACHE_MAX_ENTRIES`      | `10000` | Max entries for in-memory LRU cache                           |

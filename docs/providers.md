@@ -1,41 +1,41 @@
 # Providers and Models
 
-Providers are configured via YAML fragments in `litellm/config/providers/`. `make run` assembles them into `litellm/config.yaml` (auto-generated, gitignored). Free-tier providers are tried first in fallback chains. Each provider is opt-in: set its flag to `1` in `.env` (e.g. `GROQ=1`) and fill in the API key. The flag activates the provider — the key alone does nothing.
+Providers are configured via YAML fragments in `litellm/config/providers/`. `make run` assembles them into `litellm/config.yaml` (auto-generated, gitignored). Free-tier providers are tried first in fallback chains. Each provider is opt-in: set its flag to `1` in `.env` (e.g. `GROQ=1`) and fill in the API key. The flag activates the provider, the key alone does nothing.
 
 ## Free-tier reality check
 
-"Free" never means unlimited. Every cloud provider on this gateway has a hard cap somewhere — RPM, RPD, TPM, TPD, monthly tokens, monthly request count, or a tiny dollar-denominated credit. Cross the cap and you get 429s, blocked accounts, or pay-as-you-go billing. The fallback chains in `litellm/config/fallbacks.json` hop to the next provider on 429, but if you've exhausted all of them you're either falling all the way to local models or getting an error.
+"Free" never means unlimited. Every cloud provider on this gateway has a hard cap somewhere, RPM, RPD, TPM, TPD, monthly tokens, monthly request count, or a tiny dollar-denominated credit. Cross the cap and you get 429s, blocked accounts, or pay-as-you-go billing. The fallback chains in `litellm/config/fallbacks.json` hop to the next provider on 429, but if you've exhausted all of them you're either falling all the way to local models or getting an error.
 
-Numbers below were correct at last check (provider docs change — click through for current values before relying on a tier).
+Numbers below were correct at last check (provider docs change, click through for current values before relying on a tier).
 
 | Provider     | CC required? | Per-minute            | Per-day                              | Monthly cap                          | Notes                                                                                | Official limits page                                                                                                  |
 | ------------ | ------------ | --------------------- | ------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Groq         | No           | 30 RPM, 6–12K TPM     | 1K–14.4K RPD, 100K–500K TPD          | —                                    | Per-model. `llama-3.3-70b`: 1K RPD / 100K TPD. `llama-3.1-8b`: 14.4K RPD / 500K TPD. | [console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits)                                        |
+| Groq         | No           | 30 RPM, 6K to 12K TPM     | 1K to 14.4K RPD, 100K to 500K TPD          | Unset | Per-model. `llama-3.3-70b`: 1K RPD / 100K TPD. `llama-3.1-8b`: 14.4K RPD / 500K TPD. | [console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits)                                        |
 | Cerebras     | Yes          | n/a                   | n/a                                  | n/a                                  | No free tier at the last audit: every model returns `Payment required`. | [inference-docs.cerebras.ai/support/rate-limits](https://inference-docs.cerebras.ai/support/rate-limits)                |
-| OpenRouter   | No (for $0)  | 20 RPM on `:free`     | 50 RPD with $0 / 1000 RPD with $10+  | —                                    | Daily cap is per-account, not per-model.                                             | [openrouter.ai/docs/api-reference/limits](https://openrouter.ai/docs/api-reference/limits)                            |
-| HuggingFace  | No           | varies per provider   | varies per provider                  | **$0.10 credits/mo** (PRO: $2/mo)    | Once credits run out you must purchase more — there is no "stays free forever" tier. | [huggingface.co/docs/inference-providers/pricing](https://huggingface.co/docs/inference-providers/pricing)            |
-| Mistral      | No           | not published         | not published                        | not published                        | "Experiment" plan exists but Mistral doesn't publish numeric limits — see Admin → Limits in console after sign-up. Only `mistral-large`, `mistral-small`, `ministral-8b`, `mistral-embed` are free-tier. | [docs.mistral.ai/admin/user-management-finops/tier](https://docs.mistral.ai/admin/user-management-finops/tier)         |
-| Cohere       | No           | 20 RPM chat, 10 RPM rerank, 2K inputs/min embed | —                          | **1,000 API calls/month** (chat)     | Hard monthly request cap is very low — runs out fast on any real workload.            | [docs.cohere.com/v2/docs/rate-limits](https://docs.cohere.com/v2/docs/rate-limits)                                     |
-| Claudebox    | Subscription | depends on plan       | depends on plan                      | —                                    | Uses your Claude Pro/Max OAuth — no extra cost beyond the sub.                       | [anthropic.com/pricing](https://www.anthropic.com/pricing)                                                            |
-| Pibox-zai    | Subscription | depends on plan       | depends on plan                      | —                                    | pi-coding-agent on a [GLM Coding Plan](https://z.ai/subscribe). Metered allowance, not unlimited. | [z.ai](https://z.ai)                                                                                                  |
+| OpenRouter   | No (for $0)  | 20 RPM on `:free`     | 50 RPD with $0 / 1000 RPD with $10+  | Unset | Daily cap is per-account, not per-model.                                             | [openrouter.ai/docs/api-reference/limits](https://openrouter.ai/docs/api-reference/limits)                            |
+| HuggingFace  | No           | varies per provider   | varies per provider                  | **$0.10 credits/mo** (PRO: $2/mo)    | Once credits run out you must purchase more, there is no "stays free forever" tier. | [huggingface.co/docs/inference-providers/pricing](https://huggingface.co/docs/inference-providers/pricing)            |
+| Mistral      | No           | not published         | not published                        | not published                        | "Experiment" plan exists but Mistral doesn't publish numeric limits. See Admin → Limits in console after sign-up. Only `mistral-large`, `mistral-small`, `ministral-8b`, `mistral-embed` are free-tier. | [docs.mistral.ai/admin/user-management-finops/tier](https://docs.mistral.ai/admin/user-management-finops/tier)         |
+| Cohere       | No           | 20 RPM chat, 10 RPM rerank, 2K inputs/min embed | Unset | **1,000 API calls/month** (chat)     | Hard monthly request cap is very low, runs out fast on any real workload.            | [docs.cohere.com/v2/docs/rate-limits](https://docs.cohere.com/v2/docs/rate-limits)                                     |
+| Claudebox    | Subscription | depends on plan       | depends on plan                      | Unset | Uses your Claude Pro/Max OAuth, no extra cost beyond the sub.                       | [anthropic.com/pricing](https://www.anthropic.com/pricing)                                                            |
+| Pibox-zai    | Subscription | depends on plan       | depends on plan                      | Unset | pi-coding-agent on a [GLM Coding Plan](https://z.ai/subscribe). Metered allowance, not unlimited. | [z.ai](https://z.ai)                                                                                                  |
 | Pibox        | No           | inherits the model    | inherits the model                   | n/a                                  | pi-coding-agent on this stack's own models. Costs whatever the chosen model costs, nothing on top. | n/a                                                                                                                   |
 | Anthropic    | **Yes**      | tiered                | tiered                               | pay-per-token, no free tier          | Not free. Standard API.                                                              | [docs.anthropic.com/en/api/rate-limits](https://docs.anthropic.com/en/api/rate-limits)                                |
 | OpenAI       | **Yes**      | tiered                | tiered                               | pay-per-token, no free tier          | Not free. Standard API.                                                              | [platform.openai.com/docs/guides/rate-limits](https://platform.openai.com/docs/guides/rate-limits)                    |
-| Local (CPU / CUDA) | N/A    | unlimited             | unlimited                            | unlimited                            | Only constrained by your hardware. Last-resort fallback when all cloud tiers fail.   | —                                                                                                                     |
+| Local (CPU / CUDA) | N/A    | unlimited             | unlimited                            | unlimited                            | Only constrained by your hardware. Last-resort fallback when all cloud tiers fail.   | Unset |
 
 What this means for the gateway:
 
 - **Hammer Groq → 429 → fallback** chain hops. A single requesting client doing >30 chat completions/minute is hitting Groq's RPM ceiling, not yours.
 - **Cohere is a footgun**: 1,000 calls/month at trial is enough for testing, not enough for any real workload. Don't put Cohere first in a custom fallback chain unless you've enabled production billing.
-- **HuggingFace free is ~$0.10/month** — designed for evaluation, not production. Use a custom provider key (your own HF Pro / direct Together / Fireworks / etc.) for sustained use.
+- **HuggingFace free is ~$0.10/month.** Designed for evaluation, not production. Use a custom provider key (your own HF Pro / direct Together / Fireworks / etc.) for sustained use.
 - **OpenRouter $0 → 50 req/day total** across all `:free` models. Bumping to $10 loaded raises it to 1000 RPD.
 - **Cerebras has no free tier at the last audit**: every model, including the ones previously free-trial eligible, returns `Payment required to access this resource`. Enabling `CEREBRAS=1` without a billing plan adds models that fail at request time and fall through to the next entry in their chain.
-- **Mistral doesn't publish free-tier numbers anywhere** — the "Experiment" plan exists but exact RPS/TPM/TPMonth values live only in your account's Admin → Limits page. Plan accordingly, treat it as low-volume eval-only until you've seen your numbers.
-- **Local models** are the only true "no limit" — at the cost of your own VRAM / CPU / latency.
+- **Mistral doesn't publish free-tier numbers anywhere.** The "Experiment" plan exists but exact RPS/TPM/TPMonth values live only in your account's Admin → Limits page. Plan accordingly, treat it as low-volume eval-only until you've seen your numbers.
+- **Local models** are the only true "no limit", at the cost of your own VRAM / CPU / latency.
 
-## Groq (free tier — 30 RPM, 1K–14.4K RPD per model, no CC)
+## Groq (free tier, 30 RPM, 1K to 14.4K RPD per model, no CC)
 
-Sign up: [console.groq.com](https://console.groq.com) — no credit card required. Per-model limits at [console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits).
+Sign up: [console.groq.com](https://console.groq.com), no credit card required. Per-model limits at [console.groq.com/docs/rate-limits](https://console.groq.com/docs/rate-limits).
 
 | Model                          | Alias                               | Notes           |
 | ------------------------------ | ----------------------------------- | --------------- |
@@ -66,9 +66,9 @@ Sign up: [cloud.cerebras.ai](https://cloud.cerebras.ai). At the last provider au
 
 The previously listed `zai-glm-4.7` is archived upstream and was removed.
 
-## OpenRouter (free tier — 50 RPD at $0, 1000 RPD at $10+)
+## OpenRouter (free tier, 50 RPD at $0, 1000 RPD at $10+)
 
-Sign up: [openrouter.ai](https://openrouter.ai) — 50 req/day free across all `:free` models with $0 loaded; 1000 req/day once you've loaded ≥$10 in credits (lifetime, not monthly). Limits page: [openrouter.ai/docs/api-reference/limits](https://openrouter.ai/docs/api-reference/limits).
+Sign up: [openrouter.ai](https://openrouter.ai), 50 req/day free across all `:free` models with $0 loaded; 1000 req/day once you've loaded ≥$10 in credits (lifetime, not monthly). Limits page: [openrouter.ai/docs/api-reference/limits](https://openrouter.ai/docs/api-reference/limits).
 
 The `:free` roster rotates. OpenRouter withdraws a model's free variant without removing the paid one, so a pin that worked last month stops resolving while the model itself still exists. Every alias below returned a completion when the list was last audited. Re-check with `bash tests/test_litellm.sh`.
 
@@ -91,9 +91,9 @@ The `:free` roster rotates. OpenRouter withdraws a model's free variant without 
 
 The domain-tuned models and classifier answer by name but stay out of the general fallback chains, where they would answer off-target.
 
-## HuggingFace Inference Providers ($0.10/mo free credits — not really "free")
+## HuggingFace Inference Providers ($0.10/mo free credits, not really "free")
 
-Sign up: [huggingface.co](https://huggingface.co/settings/tokens). Free users get **$0.10 in credits per month** (PRO: $2/mo, Team/Enterprise: $2/seat/mo). Past that you're pay-as-you-go at the provider's rate — HF doesn't mark up. Treat this as a "try before you buy" tier, not sustained free inference. Pricing: [huggingface.co/docs/inference-providers/pricing](https://huggingface.co/docs/inference-providers/pricing).
+Sign up: [huggingface.co](https://huggingface.co/settings/tokens). Free users get **$0.10 in credits per month** (PRO: $2/mo, Team/Enterprise: $2/seat/mo). Past that you're pay-as-you-go at the provider's rate, HF doesn't mark up. Treat this as a "try before you buy" tier, not sustained free inference. Pricing: [huggingface.co/docs/inference-providers/pricing](https://huggingface.co/docs/inference-providers/pricing).
 
 | Model                                        | Alias                  | Notes          |
 | -------------------------------------------- | ---------------------- | -------------- |
@@ -109,9 +109,9 @@ Sign up: [huggingface.co](https://huggingface.co/settings/tokens). Free users ge
 | google/gemma-3-27b-it                        | `hf-gemma-3-27b`       | multimodal     |
 | black-forest-labs/FLUX.1-schnell             | `hf-flux-schnell`      | image gen, fast |
 
-## Mistral AI (free "Experiment" tier — exact limits not published, no CC)
+## Mistral AI (free "Experiment" tier, exact limits not published, no CC)
 
-Sign up: [console.mistral.ai](https://console.mistral.ai) — no credit card required to start. Mistral has a free **"Experiment" plan** ("intended for evaluation and prototyping only") and a paid **"Scale" plan** (pay-as-you-go, auto-promoted Tier 1 → Tier 4 by cumulative billing). The free plan covers `mistral-large`, `mistral-small`, `ministral-8b`, and `mistral-embed`. Anything else (magistral, devstral, codestral, voxtral) requires Scale plan.
+Sign up: [console.mistral.ai](https://console.mistral.ai), no credit card required to start. Mistral has a free **"Experiment" plan** ("intended for evaluation and prototyping only") and a paid **"Scale" plan** (pay-as-you-go, auto-promoted Tier 1 → Tier 4 by cumulative billing). The free plan covers `mistral-large`, `mistral-small`, `ministral-8b`, and `mistral-embed`. Anything else (magistral, devstral, codestral, voxtral) requires Scale plan.
 
 **Mistral does not publish numeric free-tier RPS/TPM/TPMonth values anywhere on their public docs site.** The official tier page ([docs.mistral.ai/admin/user-management-finops/tier](https://docs.mistral.ai/admin/user-management-finops/tier)) explicitly directs you to "Admin → Limits" inside your own console to see exact numbers. Treat the free tier as low-volume eval until you've signed in and checked yours.
 
@@ -127,9 +127,9 @@ Sign up: [console.mistral.ai](https://console.mistral.ai) — no credit card req
 | mistral-embed         | `mistral-embed`    | free | embeddings         |
 | voxtral-small-25-07   | `voxtral-small`    | -    | audio transcription |
 
-## Cohere (trial — 20 RPM chat, **1K calls/month total cap**, no CC)
+## Cohere (trial, 20 RPM chat, **1K calls/month total cap**, no CC)
 
-Sign up: [dashboard.cohere.com](https://dashboard.cohere.com) — no credit card required. Trial key gives access to all models, but **the monthly chat cap is only 1,000 API calls** — runs out fast on any real workload. Rerank: 10 RPM. Embed: 2,000 inputs/min (text) or 5 inputs/min (images). Limits page: [docs.cohere.com/v2/docs/rate-limits](https://docs.cohere.com/v2/docs/rate-limits). For production, switch to a production key (500 RPM chat, contact sales).
+Sign up: [dashboard.cohere.com](https://dashboard.cohere.com) (no credit card required. Trial key gives access to all models, but **the monthly chat cap is only 1,000 API calls**) runs out fast on any real workload. Rerank: 10 RPM. Embed: 2,000 inputs/min (text) or 5 inputs/min (images). Limits page: [docs.cohere.com/v2/docs/rate-limits](https://docs.cohere.com/v2/docs/rate-limits). For production, switch to a production key (500 RPM chat, contact sales).
 
 | Model                  | Alias                   | Notes                        |
 | ---------------------- | ----------------------- | ---------------------------- |
@@ -154,7 +154,7 @@ Sign up: [dashboard.cohere.com](https://dashboard.cohere.com) — no credit card
 
 ## Claudebox (requires Claude subscription or API key)
 
-Full Claude Code CLI in API mode — not a standard LLM API. Each request runs Claude Code's full agentic loop with tool use, file I/O, shell access, and web browsing. Authentication: either an OAuth token from a Claude Pro/Max/Team subscription, or an Anthropic API key (pay-per-use).
+Full Claude Code CLI in API mode, not a standard LLM API. Each request runs Claude Code's full agentic loop with tool use, file I/O, shell access, and web browsing. Authentication: either an OAuth token from a Claude Pro/Max/Team subscription, or an Anthropic API key (pay-per-use).
 
 Set up with `claude setup-token` or generate at [console.anthropic.com](https://console.anthropic.com/settings/keys).
 
@@ -166,7 +166,7 @@ Set up with `claude setup-token` or generate at [console.anthropic.com](https://
 
 ## Pibox-zai, pi-coding-agent on a GLM Coding Plan (subscription)
 
-Buy the [GLM Coding Plan](https://z.ai/subscribe), not pay-as-you-go API credits. The plan is the supported path here: a flat monthly fee that buys a credit allowance, rather than per-token billing. The allowance is metered, so it is not unlimited use. Routed through [pibox](https://github.com/psyb0t/docker-pibox) — [pi-coding-agent](https://github.com/earendil-works/pi-mono) wrapped in an API server, pointed at z.ai's Anthropic-compatible endpoint. Same agentic capabilities (shell, files, tools, MCP) as claudebox. Why pibox over a second claudebox: pi speaks the Anthropic wire protocol natively, no Claude Code license/OAuth ceremony, and pibox adds a `/files/*` CRUD API plus optional Telegram + cron modes for free. The `-zai` suffix names the upstream — future `PIBOX_*` flags can run pi against OpenAI, OpenRouter, etc.
+Buy the [GLM Coding Plan](https://z.ai/subscribe), not pay-as-you-go API credits. The plan is the supported path here: a flat monthly fee that buys a credit allowance, rather than per-token billing. The allowance is metered, so it is not unlimited use. Routed through [pibox](https://github.com/psyb0t/docker-pibox), [pi-coding-agent](https://github.com/earendil-works/pi-mono) wrapped in an API server, pointed at z.ai's Anthropic-compatible endpoint. Same agentic capabilities (shell, files, tools, MCP) as claudebox. Why pibox over a second claudebox: pi speaks the Anthropic wire protocol natively, no Claude Code license/OAuth ceremony, and pibox adds a `/files/*` CRUD API plus optional Telegram + cron modes for free. The `-zai` suffix names the upstream, future `PIBOX_*` flags can run pi against OpenAI, OpenRouter, etc.
 
 The plan serves two models:
 
@@ -216,7 +216,7 @@ Two local services cannot back this agent at all. llamacpp serves only `surya-oc
 
 ## Anthropic (optional, API key required)
 
-Standard Anthropic API — not agentic, just LLM inference. Sign up: [console.anthropic.com](https://console.anthropic.com).
+Standard Anthropic API, not agentic, just LLM inference. Sign up: [console.anthropic.com](https://console.anthropic.com).
 
 | Alias                        | Model             | Notes      |
 | ---------------------------- | ----------------- | ---------- |
@@ -244,7 +244,7 @@ Sign up: [platform.openai.com](https://platform.openai.com).
 
 ---
 
-## Ollama (local CPU — `OLLAMA=1`)
+## Ollama (local CPU, `OLLAMA=1`)
 
 Models are downloaded on first start and cached in `.data/ollama/`. No GPU required.
 
@@ -257,13 +257,13 @@ Models are downloaded on first start and cached in `.data/ollama/`. No GPU requi
 | `local-ollama-cpu-qwen2.5-coder-3b` | qwen2.5-coder:3b | code, ~2GB RAM |
 | `local-ollama-cpu-phi4-mini` | phi4-mini | general chat, 128K ctx, ~2.5GB RAM |
 | `local-ollama-cpu-gemma4-e2b` | gemma4:e2b | general chat + vision (Gemma 4), ~7.2GB RAM |
-| `local-ollama-cpu-gemma3-4b` | gemma3:4b | general chat + vision — lightweight, ~2.6GB RAM |
+| `local-ollama-cpu-gemma3-4b` | gemma3:4b | general chat + vision, lightweight, ~2.6GB RAM |
 | `local-ollama-cpu-dolphin-phi` | dolphin-phi:latest | uncensored, ~1.6GB RAM |
-| `local-ollama-cpu-nuextract-v1.5` | nuextract | structured extraction — unstructured text → JSON, ~2.3GB RAM |
+| `local-ollama-cpu-nuextract-v1.5` | nuextract | structured extraction, unstructured text → JSON, ~2.3GB RAM |
 | `local-ollama-cpu-bge-m3` | bge-m3 | embeddings, multilingual, 8192 ctx, ~570MB RAM |
 | `local-ollama-cpu-qwen3-embed-0.6b` | qwen3-embedding:0.6b | embeddings, ~500MB RAM |
 
-## Ollama CUDA (local NVIDIA — `OLLAMA_CUDA=1`)
+## Ollama CUDA (local NVIDIA, `OLLAMA_CUDA=1`)
 
 Requires `nvidia-container-toolkit`. Flash attention + quantized KV cache enabled. Resource manager unloads the CUDA LLM before any CUDA TTS/STT request.
 
@@ -285,11 +285,11 @@ Requires `nvidia-container-toolkit`. Flash attention + quantized KV cache enable
 | `local-ollama-cuda-qwen2.5-coder-3b` | qwen2.5-coder:3b | code completion, small, ~2.0GB VRAM |
 | `local-ollama-cuda-phi4-mini` | phi4-mini | general chat + reasoning, ~2.5GB VRAM |
 | `local-ollama-cuda-gemma3-4b` | gemma3:4b | general chat + vision, lightweight, ~2.6GB VRAM |
-| `local-ollama-cuda-nuextract-v1.5` | iodose/nuextract-v1.5 | structured extraction — unstructured text → JSON, ~2.3GB VRAM |
+| `local-ollama-cuda-nuextract-v1.5` | iodose/nuextract-v1.5 | structured extraction, unstructured text → JSON, ~2.3GB VRAM |
 | `local-ollama-cuda-bge-m3` | bge-m3 | embeddings, multilingual, 8192 ctx, ~570MB VRAM |
 | `local-ollama-cuda-qwen3-embed-0.6b` | qwen3-embedding:0.6b | embeddings, ~500MB VRAM |
 
-## talkies CPU (local — `TALKIES=1`)
+## talkies CPU (local, `TALKIES=1`)
 
 Unified OpenAI-compatible speech service via [`psyb0t/talkies:v0.17.0`](https://github.com/psyb0t/docker-talkies). One container exposes both `/v1/audio/transcriptions` (whisper + canary-180m + nemotron-3.5-asr + Sherpa-ONNX Zipformer + Vosk + phoneme ASR) and `/v1/audio/speech` (Kokoro-82M PyTorch + Kokoro-82M ONNXRuntime). Stereo channel-split diarization (`diarization=true` → segments tagged with `"channel": "L"/"R"`), VAD-chunked long audio, idle-unload TTL. Weights auto-downloaded into `.data/talkies/` on first request. Loaded models auto-unload after `TALKIES_MODEL_TTL` (default `10m`). Its native API, including live-ASR WebSockets, is also available at `/talkies/`; see [the Talkies service guide](services/talkies.md#direct-api-routes).
 
@@ -300,18 +300,18 @@ Unified OpenAI-compatible speech service via [`psyb0t/talkies:v0.17.0`](https://
 | `local-talkies-canary-180m-flash` | nvidia/canary-180m-flash | transcription (English, FastConformer encoder) |
 | `local-talkies-nemotron-3.5-asr-0.6b` | nvidia/Nemotron-3.5-ASR-Streaming-0.6B (via parakeet.cpp / mudler/parakeet-cpp-gguf) | transcription (40+ locales, per-word timestamps, OpenMDW-1.1) |
 | `local-talkies-sherpa-zipformer-en-left-64` | k2-fsa/sherpa-onnx Zipformer (English) | transcription (English, streaming; 64-frame attention left context) |
-| `local-talkies-sherpa-zipformer-en-left-128` | k2-fsa/sherpa-onnx Zipformer (English) | transcription (English, streaming; 128-frame left context — more context, slightly slower) |
+| `local-talkies-sherpa-zipformer-en-left-128` | k2-fsa/sherpa-onnx Zipformer (English) | transcription (English, streaming; 128-frame left context, more context, slightly slower) |
 | `local-talkies-sherpa-zipformer-en-int8-left-64` | k2-fsa/sherpa-onnx Zipformer int8 (English) | transcription (English, streaming; int8-quantized, smaller/faster) |
 | `local-talkies-sherpa-zipformer-en-int8-left-128` | k2-fsa/sherpa-onnx Zipformer int8 (English) | transcription (English, streaming; int8-quantized, 128-frame left context) |
 | `local-talkies-vosk-small-en-us-0.15` | alphacep/vosk-model-small-en-us-0.15 | transcription (English, streaming; smallest footprint) |
 | `local-talkies-wav2vec2-xlsr-53-espeak` | facebook/wav2vec2-xlsr-53-espeak-cv-ft | transcription (phoneme ASR, eSpeak IPA, no lexicon; v0.17.0) |
 | `local-talkies-zipa-ipa` | anyspeech/zipa-small-crctc-500k | transcription (phoneme ASR, IPA via sherpa-onnx offline CTC; v0.17.0) |
-| `local-talkies-kokoro-tts` | hexgrad/Kokoro-82M | TTS — ~41 voices across en/es/fr/hi/it/pt (`af_heart`, `bm_george`, `ef_dora`, …; discover via `GET /v1/audio/voices`) |
-| `local-talkies-kokoro-82m-nvidia` | nvidia/kokoro-82M-onnx-opt | TTS — same Kokoro-82M weights via ONNXRuntime + espeak-ng G2P (no PyTorch on the inference hot path) |
+| `local-talkies-kokoro-tts` | hexgrad/Kokoro-82M | TTS, ~41 voices across en/es/fr/hi/it/pt (`af_heart`, `bm_george`, `ef_dora`, …; discover via `GET /v1/audio/voices`) |
+| `local-talkies-kokoro-82m-nvidia` | nvidia/kokoro-82M-onnx-opt | TTS, same Kokoro-82M weights via ONNXRuntime + espeak-ng G2P (no PyTorch on the inference hot path) |
 
-## talkies CUDA (local NVIDIA — `TALKIES_CUDA=1`)
+## talkies CUDA (local NVIDIA, `TALKIES_CUDA=1`)
 
-CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). Adds Parakeet TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, and the full Qwen3-TTS line (Base / CustomVoice / VoiceDesign across 0.6B + 1.7B) on top of the CPU set. The Sherpa-ONNX variants run on the GPU here — the CUDA image installs a hash-verified upstream Sherpa CUDA wheel so they use its CUDA execution provider instead of a CPU fallback. Kokoro TTS still runs on CPU inside the CUDA image (fast enough that it doesn't need a GPU). Shares `.data/talkies/` with the CPU variant. The LiteLLM resource manager evicts these from VRAM whenever a competing CUDA job (LLM / image / TTS / other STT) arrives. Its raw API and PCM streaming are available at `/talkies-cuda/` only when `TALKIES_CUDA=1`; otherwise the route returns `404`.
+CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). Adds Parakeet TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, and the full Qwen3-TTS line (Base / CustomVoice / VoiceDesign across 0.6B + 1.7B) on top of the CPU set. The Sherpa-ONNX variants run on the GPU here, the CUDA image installs a hash-verified upstream Sherpa CUDA wheel so they use its CUDA execution provider instead of a CPU fallback. Kokoro TTS still runs on CPU inside the CUDA image (fast enough that it doesn't need a GPU). Shares `.data/talkies/` with the CPU variant. The LiteLLM resource manager evicts these from VRAM whenever a competing CUDA job (LLM / image / TTS / other STT) arrives. Its raw API and PCM streaming are available at `/talkies-cuda/` only when `TALKIES_CUDA=1`; otherwise the route returns `404`.
 
 | Alias | Model | Mode |
 | ----- | ----- | ---- |
@@ -330,15 +330,15 @@ CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). Adds Parakeet TDT, Can
 | `local-talkies-cuda-wav2vec2-xlsr-53-espeak` | facebook/wav2vec2-xlsr-53-espeak-cv-ft | transcription (CUDA, phoneme ASR, eSpeak IPA, no lexicon; v0.17.0) |
 | `local-talkies-cuda-zipa-ipa` | anyspeech/zipa-small-crctc-500k | transcription (CUDA, phoneme ASR, IPA via sherpa-onnx offline CTC; v0.17.0) |
 | `local-talkies-cuda-kokoro-tts` | hexgrad/Kokoro-82M | TTS (runs on CPU inside the CUDA image) |
-| `local-talkies-cuda-kokoro-82m-nvidia` | nvidia/kokoro-82M-onnx-opt | TTS — ONNXRuntime path, same voices as kokoro-82m |
-| `local-talkies-cuda-qwen3-tts` | Qwen/Qwen3-TTS-12Hz-0.6B-Base | TTS — Base 0.6B voice cloning via reference `.wav` files in `${DATA_DIR_TALKIES}/custom-voices/`; samples `alloy`/`echo`/`fable` baked in; supports 17 languages (en, zh, ja, ko, fr, de, es, it, pt, ru, vi, th, id, ar, tr, pl, nl) |
-| `local-talkies-cuda-qwen3-tts-1.7b` | Qwen/Qwen3-TTS-12Hz-1.7B-Base | TTS — Base 1.7B voice cloning (larger / higher quality than 0.6B) |
-| `local-talkies-cuda-qwen3-tts-0.6b-custom` | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | TTS — CustomVoice mode, 9 preset speakers (`Vivian`, `Serena`, `Uncle_Fu`, `Dylan`, `Eric`, `Ryan`, `Aiden`, `Ono_Anna`, `Sohee`) — pass as `voice=<preset>` |
-| `local-talkies-cuda-qwen3-tts-1.7b-custom` | Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | TTS — same 9 preset speakers as the 0.6b-custom slug, plus `instructions=<emotion>` (`"happy"`, `"sad"`, …) |
-| `local-talkies-cuda-qwen3-tts-1.7b-design` | Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign | TTS — VoiceDesign mode. Pass `voice="design"` (sentinel) + `instructions=<natural-language description>` (e.g. `"a young energetic female voice"`); model synthesises a voice that matches the description |
-| `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | TTS — expressive English only, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds go inline in `input` as bracketed tags; the tokenizer defines exactly 19, so anything else in brackets is spoken literally. `voice=builtin` or a reference `.wav` under `${DATA_DIR_TALKIES}/custom-voices/` — no transcript needed, but the clip must exceed 5 seconds. `speed` is ignored. Output carries a neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` to disable it. See [the Talkies service guide](services/talkies.md#chatterbox-turbo-emotion-tags) for the tag list |
+| `local-talkies-cuda-kokoro-82m-nvidia` | nvidia/kokoro-82M-onnx-opt | TTS, ONNXRuntime path, same voices as kokoro-82m |
+| `local-talkies-cuda-qwen3-tts` | Qwen/Qwen3-TTS-12Hz-0.6B-Base | TTS, Base 0.6B voice cloning via reference `.wav` files in `${DATA_DIR_TALKIES}/custom-voices/`; samples `alloy`/`echo`/`fable` baked in; supports 17 languages (en, zh, ja, ko, fr, de, es, it, pt, ru, vi, th, id, ar, tr, pl, nl) |
+| `local-talkies-cuda-qwen3-tts-1.7b` | Qwen/Qwen3-TTS-12Hz-1.7B-Base | TTS, Base 1.7B voice cloning (larger / higher quality than 0.6B) |
+| `local-talkies-cuda-qwen3-tts-0.6b-custom` | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | TTS, CustomVoice mode, 9 preset speakers (`Vivian`, `Serena`, `Uncle_Fu`, `Dylan`, `Eric`, `Ryan`, `Aiden`, `Ono_Anna`, `Sohee`), pass as `voice=<preset>` |
+| `local-talkies-cuda-qwen3-tts-1.7b-custom` | Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | TTS, same 9 preset speakers as the 0.6b-custom slug, plus `instructions=<emotion>` (`"happy"`, `"sad"`, …) |
+| `local-talkies-cuda-qwen3-tts-1.7b-design` | Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign | TTS, VoiceDesign mode. Pass `voice="design"` (sentinel) + `instructions=<natural-language description>` (e.g. `"a young energetic female voice"`); model synthesises a voice that matches the description |
+| `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | TTS, expressive English only, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds go inline in `input` as bracketed tags; the tokenizer defines exactly 19, so anything else in brackets is spoken literally. `voice=builtin` or a reference `.wav` under `${DATA_DIR_TALKIES}/custom-voices/`, no transcript needed, but the clip must exceed 5 seconds. `speed` is ignored. Output carries a neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` to disable it. See [the Talkies service guide](services/talkies.md#chatterbox-turbo-emotion-tags) for the tag list |
 
-## Imagies CPU (local — `IMAGIES=1`)
+## Imagies CPU (local, `IMAGIES=1`)
 
 Local CPU image generation in [Imagies](https://github.com/psyb0t/docker-imagies) via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with model hot-swap, idle auto-unload, OpenAI-compatible `/v1/images/generations`. Models cached in `.data/imagies/`.
 
@@ -347,7 +347,7 @@ Local CPU image generation in [Imagies](https://github.com/psyb0t/docker-imagies
 | `local-imagies-cpu-sd-turbo` | stabilityai/sd-turbo | fastest, smallest (~1.7GB) |
 | `local-imagies-cpu-sdxl-turbo` | stabilityai/sdxl-turbo | better quality (~2.5GB) |
 
-## Imagies CUDA (local NVIDIA — `IMAGIES_CUDA=1`)
+## Imagies CUDA (local NVIDIA, `IMAGIES_CUDA=1`)
 
 CUDA-accelerated image generation. Same Go wrapper with CUDA backend. Non-blocking: it rejects concurrent requests with 503 (the resource manager's hardware lock handles scheduling).
 
@@ -359,7 +359,7 @@ CUDA-accelerated image generation. Same Go wrapper with CUDA backend. Non-blocki
 | `local-imagies-cuda-flux-schnell` | black-forest-labs/FLUX.1-schnell | best quality, largest (~7GB VRAM) |
 | `local-imagies-cuda-juggernaut-xi` | RunDiffusion/Juggernaut-XI-v11 | photorealistic SDXL fine-tune (~5GB VRAM) |
 
-## vLLM CPU (local — `VLLM=1`)
+## vLLM CPU (local, `VLLM=1`)
 
 Supervised single-model wrapper around `vllm serve` on top of the `vllm/vllm-openai-cpu` base image. Same surface as the CUDA variant. Only one model resident at a time, idle-unloads after `VLLM_MODEL_TTL` (default 10m). Edit `vllm/models.cpu.json` to add models. The vLLM CPU build has no Mixture-of-Experts kernels, so MoE models such as Nomic Embed v2 run only on the CUDA variant.
 
@@ -369,30 +369,30 @@ Supervised single-model wrapper around `vllm serve` on top of the `vllm/vllm-ope
 | `local-vllm-nomic-embed-v1.5` | nomic-ai/nomic-embed-text-v1.5 | embeddings, English, 2048-token context, 768 dims |
 | `local-vllm-qwen3-0.6b` | Qwen/Qwen3-0.6B | chat / completions, 8192 ctx |
 
-## vLLM CUDA (local NVIDIA — `VLLM_CUDA=1`)
+## vLLM CUDA (local NVIDIA, `VLLM_CUDA=1`)
 
-Supervised single-model wrapper around `vllm serve` for chat/completions/embeddings. Only one model resident in VRAM at a time — the wrapper restarts the subprocess when a different model is requested. Idle-unloads after `VLLM_CUDA_MODEL_TTL` (default 10m). The LiteLLM resource_manager evicts vllm-cuda whenever a competing CUDA job (ollama / imagies / talkies) arrives. Add or change models by editing `vllm/models.cuda.json`. Both CPU and CUDA variants share the same `${DATA_DIR_VLLM}/models/` weight store.
+Supervised single-model wrapper around `vllm serve` for chat/completions/embeddings. Only one model resident in VRAM at a time, the wrapper restarts the subprocess when a different model is requested. Idle-unloads after `VLLM_CUDA_MODEL_TTL` (default 10m). The LiteLLM resource_manager evicts vllm-cuda whenever a competing CUDA job (ollama / imagies / talkies) arrives. Add or change models by editing `vllm/models.cuda.json`. Both CPU and CUDA variants share the same `${DATA_DIR_VLLM}/models/` weight store.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
 | `local-vllm-cuda-nomic-embed-v2` | nomic-ai/nomic-embed-text-v2-moe | embeddings, MoE 305M active, 512-token context |
 | `local-vllm-cuda-qwen3-0.6b` | Qwen/Qwen3-0.6B | chat / completions, 16384 ctx |
 
-## llama.cpp CPU (local — `LLAMACPP=1`)
+## llama.cpp CPU (local, `LLAMACPP=1`)
 
-Supervised single-model wrapper around `llama-server` for GGUF chat / completions / embeddings, with native vision support via `mmproj`. Same lifecycle as vllm-wrap (`/api/ps`, `DELETE /api/ps/{model_id}`, idle TTL unload). The LiteLLM resource_manager evicts llamacpp whenever a competing CPU job (ollama / imagies-cpu / talkies-cpu / vllm-cpu) arrives. Add or change models by editing `llamacpp/models.cpu.json`. Wrapper rewrites `image_url.url: https://...` to `data:` URLs transparently so any OpenAI vision client works. **Server-side PDF input** + **auto `--ctx-size`** — see the Surya row below.
-
-| Alias | Model | Notes |
-| ----- | ----- | ----- |
-| `local-llamacpp-surya-ocr-2` | datalab-to/surya-ocr-2-gguf | Vision VLM (~650M, Qwen3-VL-style hybrid Mamba+attention, **256K trained context**). One model, four trained-in prompt modes: **block OCR** (`OCR this block image to HTML.`), **full-page OCR** (`OCR this image to HTML. Each block is a div with data-label and data-bbox (x0 y0 x1 y1, normalized 0-1000).`), **layout detection** (`Output the layout of this image as JSON. Each entry is a dict with "label", "bbox", and "count" fields. Bbox is x0 y0 x1 y1, normalized 0-1000.`), **table recognition** (`Output the table rows then columns as JSON. Each entry is a dict with "label" ("Row" or "Col") and "bbox" (x0 y0 x1 y1, normalized 0-1000).`). Pass the prompts verbatim — they're training-time contracts. **PDF input is server-side** — drop a PDF in `image_url.url` (data URL or http URL) and the wrapper rasterizes per page, runs the per-page chat completion, stitches the responses by prompt mode. Per-request `dpi_rescale_to` knob (default 96 cap, `-1` for native, hard cap 600). `--ctx-size` is set to `auto` — the supervisor probes free RAM and picks the largest fitting ctx, capped at the model's 256K trained max. See [docs/services/llamacpp.md](services/llamacpp.md) for curl examples of each mode and the auto-ctx-size math. |
-
-## llama.cpp CUDA (local NVIDIA — `LLAMACPP_CUDA=1`)
-
-Same wrapper as the CPU variant but with `--n-gpu-layers 999` and the CUDA base image. Strongly preferred for vision-VLM work — Surya OCR 2 on a single A4 page at 96 DPI is ~seconds on CUDA vs minutes on CPU. Shares `${DATA_DIR_LLAMACPP}/models/` with the CPU variant — enabling both does not duplicate downloads. Participates in the LiteLLM resource_manager `cuda-llamacpp` group, so it evicts (and is evicted by) ollama-cuda / imagies-cuda / talkies-cuda / vllm-cuda under VRAM contention.
+Supervised single-model wrapper around `llama-server` for GGUF chat / completions / embeddings, with native vision support via `mmproj`. Same lifecycle as vllm-wrap (`/api/ps`, `DELETE /api/ps/{model_id}`, idle TTL unload). The LiteLLM resource_manager evicts llamacpp whenever a competing CPU job (ollama / imagies-cpu / talkies-cpu / vllm-cpu) arrives. Add or change models by editing `llamacpp/models.cpu.json`. Wrapper rewrites `image_url.url: https://...` to `data:` URLs transparently so any OpenAI vision client works. **Server-side PDF input** + **auto `--ctx-size`**. See the Surya row below.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
-| `local-llamacpp-cuda-surya-ocr-2` | datalab-to/surya-ocr-2-gguf | Same model + same 4 prompt modes + same server-side PDF handling + `dpi_rescale_to` knob + auto `--ctx-size` as the CPU slug — see the row above. The resolver picks the **full 262144 trained max** on any RTX-class GPU with ~3+ GB free for KV cache (verified live on the aigate stack). |
+| `local-llamacpp-surya-ocr-2` | datalab-to/surya-ocr-2-gguf | Vision VLM (~650M, Qwen3-VL-style hybrid Mamba+attention, **256K trained context**). One model, four trained-in prompt modes: **block OCR** (`OCR this block image to HTML.`), **full-page OCR** (`OCR this image to HTML. Each block is a div with data-label and data-bbox (x0 y0 x1 y1, normalized 0-1000).`), **layout detection** (`Output the layout of this image as JSON. Each entry is a dict with "label", "bbox", and "count" fields. Bbox is x0 y0 x1 y1, normalized 0-1000.`), **table recognition** (`Output the table rows then columns as JSON. Each entry is a dict with "label" ("Row" or "Col") and "bbox" (x0 y0 x1 y1, normalized 0-1000).`). Pass the prompts verbatim. They're training-time contracts. **PDF input is server-side**, drop a PDF in `image_url.url` (data URL or http URL) and the wrapper rasterizes per page, runs the per-page chat completion, stitches the responses by prompt mode. Per-request `dpi_rescale_to` knob (default 96 cap, `-1` for native, hard cap 600). `--ctx-size` is set to `auto`, the supervisor probes free RAM and picks the largest fitting ctx, capped at the model's 256K trained max. See [docs/services/llamacpp.md](services/llamacpp.md) for curl examples of each mode and the auto-ctx-size math. |
+
+## llama.cpp CUDA (local NVIDIA, `LLAMACPP_CUDA=1`)
+
+Same wrapper as the CPU variant but with `--n-gpu-layers 999` and the CUDA base image. Strongly preferred for vision-VLM work, Surya OCR 2 on a single A4 page at 96 DPI is ~seconds on CUDA vs minutes on CPU. Shares `${DATA_DIR_LLAMACPP}/models/` with the CPU variant, enabling both does not duplicate downloads. Participates in the LiteLLM resource_manager `cuda-llamacpp` group, so it evicts (and is evicted by) ollama-cuda / imagies-cuda / talkies-cuda / vllm-cuda under VRAM contention.
+
+| Alias | Model | Notes |
+| ----- | ----- | ----- |
+| `local-llamacpp-cuda-surya-ocr-2` | datalab-to/surya-ocr-2-gguf | Same model + same 4 prompt modes + same server-side PDF handling + `dpi_rescale_to` knob + auto `--ctx-size` as the CPU slug. See the row above. The resolver picks the **full 262144 trained max** on any RTX-class GPU with ~3+ GB free for KV cache (verified live on the aigate stack). |
 | `local-llamacpp-cuda-qwen3-8b` | ggml-org/Qwen3-8B-GGUF, Q8_0 | 8.71 GB CUDA embedding model with `--pooling last`, 4096 dimensions, and L2 normalization. This is the encoder locked to Contrastive-LM CLM v0.1. Not a chat model. |
 
 ---

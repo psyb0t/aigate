@@ -1,9 +1,9 @@
-# talkies / talkies-cuda — unified speech (ASR + TTS)
+# talkies / talkies-cuda, unified speech (ASR + TTS)
 
 > Profile flags: `TALKIES=1` (CPU) / `TALKIES_CUDA=1` (NVIDIA GPU).
 > One container, both endpoints: `/v1/audio/transcriptions` and `/v1/audio/speech`.
 
-External image: [`psyb0t/talkies`](https://github.com/psyb0t/docker-talkies) (pinned to `v0.17.0` / `v0.17.0-cuda`). CPU image ships **13 models** — eleven ASR (`whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` via parakeet.cpp, the four English Sherpa-ONNX Zipformer variants `sherpa-zipformer-en-left-64` / `-left-128` / `-int8-left-64` / `-int8-left-128`, `vosk-small-en-us-0.15`, and two phoneme recognizers `wav2vec2-xlsr-53-espeak` and `zipa-ipa` that emit IPA phones with no lexicon) plus two TTS (`kokoro-82m` PyTorch and `kokoro-82m-nvidia` ONNXRuntime). CUDA image ships **22 models** — adds Parakeet-TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, the full Qwen3-TTS line (Base 0.6B + Base 1.7B + CustomVoice 0.6B + CustomVoice 1.7B + VoiceDesign 1.7B), and `chatterbox-turbo` (expressive English TTS with inline emotion tags). The Sherpa variants use the CUDA execution provider in the CUDA image; Kokoro stays CPU-bound in both images.
+External image: [`psyb0t/talkies`](https://github.com/psyb0t/docker-talkies) (pinned to `v0.17.0` / `v0.17.0-cuda`). CPU image ships **13 models**, eleven ASR (`whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` via parakeet.cpp, the four English Sherpa-ONNX Zipformer variants `sherpa-zipformer-en-left-64` / `-left-128` / `-int8-left-64` / `-int8-left-128`, `vosk-small-en-us-0.15`, and two phoneme recognizers `wav2vec2-xlsr-53-espeak` and `zipa-ipa` that emit IPA phones with no lexicon) plus two TTS (`kokoro-82m` PyTorch and `kokoro-82m-nvidia` ONNXRuntime). CUDA image ships **22 models**, adds Parakeet-TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, the full Qwen3-TTS line (Base 0.6B + Base 1.7B + CustomVoice 0.6B + CustomVoice 1.7B + VoiceDesign 1.7B), and `chatterbox-turbo` (expressive English TTS with inline emotion tags). The Sherpa variants use the CUDA execution provider in the CUDA image; Kokoro stays CPU-bound in both images.
 
 ## Direct API routes
 
@@ -45,14 +45,14 @@ The existing `/v1/audio/transcriptions`, `/v1/audio/speech`, and `/v1/audio/voic
 
 | Slug | Model | Notes |
 |---|---|---|
-| `local-talkies-kokoro-tts` / `local-talkies-cuda-kokoro-tts` | hexgrad/Kokoro-82M | PyTorch + misaki G2P. ~41 voices across en/es/fr/hi/it/pt — `af_heart`, `bm_george`, `ef_dora`, etc. Discover via `GET /v1/audio/voices`. Runs on CPU even inside the CUDA image. |
+| `local-talkies-kokoro-tts` / `local-talkies-cuda-kokoro-tts` | hexgrad/Kokoro-82M | PyTorch + misaki G2P. ~41 voices across en/es/fr/hi/it/pt, `af_heart`, `bm_george`, `ef_dora`, etc. Discover via `GET /v1/audio/voices`. Runs on CPU even inside the CUDA image. |
 | `local-talkies-kokoro-82m-nvidia` / `local-talkies-cuda-kokoro-82m-nvidia` | nvidia/kokoro-82M-onnx-opt | Same Kokoro weights + same voices, served via ONNXRuntime against NVIDIA's TensorRT-friendly ONNX export + espeak-ng G2P. No PyTorch on the inference hot path. Pick for a leaner runtime; pick PyTorch for misaki-driven G2P quality. |
 | `local-talkies-cuda-qwen3-tts` | Qwen/Qwen3-TTS-12Hz-0.6B-Base | Base 0.6B voice cloning. Drop reference `.wav` (10-30 s clean speech) into `${DATA_DIR_TALKIES}/custom-voices/` → use `voice=<filename-without-ext>`. Nested paths supported. Samples `alloy` / `echo` / `fable` baked in. 17 languages (en, zh, ja, ko, fr, de, es, it, pt, ru, vi, th, id, ar, tr, pl, nl). |
 | `local-talkies-cuda-qwen3-tts-1.7b` | Qwen/Qwen3-TTS-12Hz-1.7B-Base | Same as above, larger / higher quality. |
-| `local-talkies-cuda-qwen3-tts-0.6b-custom` | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | CustomVoice mode. 9 baked-in presets: `Vivian`, `Serena`, `Uncle_Fu`, `Dylan`, `Eric`, `Ryan`, `Aiden`, `Ono_Anna`, `Sohee` — pass as `voice=<preset>`. |
+| `local-talkies-cuda-qwen3-tts-0.6b-custom` | Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | CustomVoice mode. 9 baked-in presets: `Vivian`, `Serena`, `Uncle_Fu`, `Dylan`, `Eric`, `Ryan`, `Aiden`, `Ono_Anna`, `Sohee`, pass as `voice=<preset>`. |
 | `local-talkies-cuda-qwen3-tts-1.7b-custom` | Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | Same 9 presets + `instructions=<emotion>` (`"happy"`, `"sad"`, …). |
 | `local-talkies-cuda-qwen3-tts-1.7b-design` | Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign | VoiceDesign mode. Pass `voice="design"` (sentinel) + `instructions=<natural-language description>` (e.g. `"a young energetic female voice"`). |
-| `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | Expressive English-only TTS, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds are written inline in `input` as bracketed tags — see below. `voice=builtin` (ships in the checkpoint) or a `.wav` under `${DATA_DIR_TALKIES}/custom-voices/`; unlike Qwen3 no reference transcript is needed, but the clip must be **longer than 5 seconds** or the request is rejected with a 400. `speed` is ignored. Every waveform carries Resemble AI's PerTh neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` (talkies v0.16.0+) to emit clean audio. |
+| `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | Expressive English-only TTS, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds are written inline in `input` as bracketed tags. See below. `voice=builtin` (ships in the checkpoint) or a `.wav` under `${DATA_DIR_TALKIES}/custom-voices/`; unlike Qwen3 no reference transcript is needed, but the clip must be **longer than 5 seconds** or the request is rejected with a 400. `speed` is ignored. Every waveform carries Resemble AI's PerTh neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` (talkies v0.16.0+) to emit clean audio. |
 
 ### Chatterbox Turbo emotion tags
 
@@ -90,10 +90,10 @@ curl http://localhost:4000/audio/transcriptions \
 
 talkies-specific knobs (any ASR model):
 - `response_format=text|json|verbose_json|srt|vtt`
-- `diarization=true` — stereo channel-split. Left=L, right=R; segments + words get a `"channel": "L"/"R"` field
-- `timestamp_granularities[]=word` — word-level timing on backends that support it (Whisper, Canary, Nemotron)
+- `diarization=true`, stereo channel-split. Left=L, right=R; segments + words get a `"channel": "L"/"R"` field
+- `timestamp_granularities[]=word`, word-level timing on backends that support it (Whisper, Canary, Nemotron)
 
-### Text-to-Speech — Kokoro
+### Text-to-Speech, Kokoro
 
 ```bash
 # PyTorch Kokoro (CPU, multiple voices)
@@ -111,10 +111,10 @@ curl http://localhost:4000/audio/speech \
   -o speech.mp3
 ```
 
-### Text-to-Speech — Qwen3-TTS (CUDA)
+### Text-to-Speech, Qwen3-TTS (CUDA)
 
 ```bash
-# Base 0.6B — voice cloning via baked-in samples or your own reference .wav
+# Base 0.6B, voice cloning via baked-in samples or your own reference .wav
 curl http://localhost:4000/audio/speech \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
@@ -131,7 +131,7 @@ curl http://localhost:4000/audio/speech \
        "instructions": "happy"}' \
   -o speech.mp3
 
-# VoiceDesign — synthesise a voice from a natural-language description
+# VoiceDesign, synthesise a voice from a natural-language description
 curl http://localhost:4000/audio/speech \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
@@ -148,7 +148,7 @@ OpenAI-extras (v0.8.0+) via `extra_body` on official SDKs, all Qwen3-TTS modes: 
 
 ### Qwen3-TTS PCM streaming
 
-`response_format="pcm"` against any qwen3_tts model streams the raw PCM body via HTTP/1.1 chunked transfer-encoding — TTFA drops to ~200-700 ms vs ~3-8 s buffered. Tune chunk size via `TALKIES_QWEN3_STREAM_CHUNK_SIZE` (default `8` codec-steps-per-chunk).
+`response_format="pcm"` against any qwen3_tts model streams the raw PCM body via HTTP/1.1 chunked transfer-encoding, TTFA drops to ~200-700 ms vs ~3-8 s buffered. Tune chunk size via `TALKIES_QWEN3_STREAM_CHUNK_SIZE` (default `8` codec-steps-per-chunk).
 
 For the raw CUDA API, send the upstream slug directly to `/talkies-cuda/v1/audio/speech`; nginx does not buffer the PCM response.
 
@@ -160,12 +160,12 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 
 ## Behavior
 
-- **Lazy load + idle TTL unload** — weights download on first request, sit on disk in `${DATA_DIR_TALKIES}` (HF cache layout). A background sweeper unloads any model idle longer than `TALKIES_MODEL_TTL` (default `10m`); next request warm-reloads from disk.
-- **Sibling eviction** — only one model resident per talkies container at a time. When request N arrives for a different model, talkies evicts the prior one before loading.
-- **Resource-manager aware** — `local-talkies-cuda-*` participates in the `cuda-stt-talkies` group, `local-talkies-*` in `cpu-stt-talkies`. A competing job (LLM, image gen, TTS, other STT) triggers `DELETE /api/ps/{model_id}` for every model before its own load.
-- **VAD chunking** — long audio is sliced via Silero VAD into ≤28-second speech regions before each backend forward pass, then results are stitched into one Whisper-shape timeline. Backends that don't support timeline assembly (the SALM `canary-qwen-2.5b`) concatenate per-chunk text without timestamps.
-- **Audio preprocessing** — any container/codec is ffmpeg-converted to 16 kHz mono WAV before the backend sees it. Stereo `diarization=true` splits L/R into two mono streams, transcribes each, and time-interleaves the segments with channel tags.
-- **OpenAI parity** — every `response_format` returns the correct Content-Type body: `text/plain` for `text`, `application/x-subrip` for `srt`, `text/vtt` for `vtt`, `application/json` for `json` / `verbose_json`. `verbose_json` carries `text`, `language`, `duration`, `segments[{id,start,end,text,channel?,…}]`, `words[{word,start,end,channel?}]`.
+- **Model files and idle unload.** Talkies downloads missing weights on startup by default and stores them under `models/` in `${DATA_DIR_TALKIES}`. `TALKIES_MODEL_TTL` unloads models idle for 10 minutes by default. Later requests load the weights from disk.
+- **Sibling eviction.** Only one model resident per talkies container at a time. When request N arrives for a different model, talkies evicts the prior one before loading.
+- **Resource management.** Aigate groups `local-talkies-cuda-*` under `cuda-stt-talkies` and `local-talkies-*` under `cpu-stt-talkies`. It calls `POST /v1/unload` before running a competing job on the same hardware.
+- **VAD chunking.** Long audio is sliced via Silero VAD into ≤28-second speech regions before each backend forward pass, then results are stitched into one Whisper-shape timeline. Backends that don't support timeline assembly (the SALM `canary-qwen-2.5b`) concatenate per-chunk text without timestamps.
+- **Audio preprocessing.** Any container/codec is ffmpeg-converted to 16 kHz mono WAV before the backend sees it. Stereo `diarization=true` splits L/R into two mono streams, transcribes each, and time-interleaves the segments with channel tags.
+- **OpenAI parity.** Every `response_format` returns the correct Content-Type body: `text/plain` for `text`, `application/x-subrip` for `srt`, `text/vtt` for `vtt`, `application/json` for `json` / `verbose_json`. `verbose_json` carries `text`, `language`, `duration`, `segments[{id,start,end,text,channel?,…}]`, `words[{word,start,end,channel?}]`.
 
 ## Direct endpoints
 
@@ -196,14 +196,14 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 | `TALKIES_AUTH_TOKEN` / `TALKIES_CUDA_AUTH_TOKEN` | `AIGATE_TOKEN` | Direct-route bearer token. Use a separate variant token only when needed. |
 | `TALKIES_BLOCK_PRIVATE_DOWNLOADS` / `TALKIES_CUDA_BLOCK_PRIVATE_DOWNLOADS` | `true` | Blocks private, loopback, link-local, multicast, and metadata `file_path` URL targets. Set `false` only for trusted callers that require private-network downloads. |
 | `TALKIES_STREAM_MAX_CONNECTIONS` / `TALKIES_CUDA_STREAM_MAX_CONNECTIONS` | `4` | Concurrent live-ASR WebSockets per service. |
-| `TALKIES_STREAM_MAX_FRAME_BYTES` / `TALKIES_CUDA_STREAM_MAX_FRAME_BYTES` | `65536` | Largest accepted binary PCM frame (2–16777216). |
-| `TALKIES_STREAM_MAX_BUFFER_SECONDS` / `TALKIES_CUDA_STREAM_MAX_BUFFER_SECONDS` | `5` | Rolling Whisper buffer length (0.1–300 seconds). |
+| `TALKIES_STREAM_MAX_FRAME_BYTES` / `TALKIES_CUDA_STREAM_MAX_FRAME_BYTES` | `65536` | Largest accepted binary PCM frame (2 to 16,777,216 bytes). |
+| `TALKIES_STREAM_MAX_BUFFER_SECONDS` / `TALKIES_CUDA_STREAM_MAX_BUFFER_SECONDS` | `5` | Rolling Whisper buffer length (0.1 to 300 seconds). |
 | `TALKIES_STREAM_IDLE_TIMEOUT` / `TALKIES_CUDA_STREAM_IDLE_TIMEOUT` | `30s` | Maximum wait between client messages. |
 | `TALKIES_STREAM_MAX_DURATION` / `TALKIES_CUDA_STREAM_MAX_DURATION` | `4h` | Maximum accepted PCM duration; keep it within the matching nginx timeout. |
 | `TALKIES_CUDA_QWEN3_STREAM_CHUNK_SIZE` | `8` | Qwen3-TTS PCM streaming chunk size (codec steps per chunk). `TALKIES_QWEN3_STREAM_CHUNK_SIZE` remains a backward-compatible fallback. |
 | `TIMEOUT_TALKIES` / `TIMEOUT_TALKIES_CUDA` | `4h` | nginx direct-route read/send timeout for HTTP and WebSocket streams. |
 | `TALKIES_MEM_LIMIT` / `TALKIES_CUDA_MEM_LIMIT` | `8g` / `10g` | Container memory limit. On CUDA the NeMo models still load through host RAM: `canary-1b-flash` peaks at about 7.4g, `canary-qwen-2.5b` 7.3g, `parakeet-tdt-0.6b-v3` 5.5g. Below about 8g the larger NeMo models get OOM-killed while loading. |
 | `TALKIES_CPUS` / `TALKIES_CUDA_CPUS` | `4.0` | Container CPU limit |
-| `DATA_DIR_TALKIES` | `${DATA_DIR}/talkies` | Bind-mount root for talkies' `/data` dir. Contains `hf/hub/models--*/` (HF cache, shared by CPU + CUDA) and — for CUDA — `custom-voices/<name>.wav` (Qwen3-TTS reference voices). |
+| `DATA_DIR_TALKIES` | `${DATA_DIR}/talkies` | Bind-mount root for talkies' `/data` dir. Contains `hf/hub/models--*/` (HF cache, shared by CPU + CUDA) and, for CUDA, `custom-voices/<name>.wav` (Qwen3-TTS reference voices). |
 
-Plus all the hosted cloud transcription / TTS slugs registered through LiteLLM live alongside talkies (`groq-whisper-large-v3-turbo`, `openai-tts-1`, etc.) — see [docs/providers.md](../providers.md) for the full alias table.
+Plus all the hosted cloud transcription / TTS slugs registered through LiteLLM live alongside talkies (`groq-whisper-large-v3-turbo`, `openai-tts-1`, etc.). See [docs/providers.md](../providers.md) for the full alias table.

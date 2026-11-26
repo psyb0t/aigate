@@ -1,6 +1,6 @@
 # Telethon Plus (optional, `TELETHON=1`)
 
-Telegram client at `/telethon/`. Backed by [docker-telethon-plus](https://github.com/psyb0t/docker-telethon-plus) — exposes a REST API and MCP server for sending/reading messages, managing dialogs, forwarding content, and group operations.
+Telegram client at `/telethon/`. Backed by [docker-telethon-plus](https://github.com/psyb0t/docker-telethon-plus), exposes a REST API and MCP server for sending/reading messages, managing dialogs, forwarding content, and group operations.
 
 | Endpoint        | URL                        | Auth         |
 | --------------- | -------------------------- | ------------ |
@@ -24,11 +24,11 @@ Telegram client at `/telethon/`. Backed by [docker-telethon-plus](https://github
 
 | Variable                        | Default        | Description                              |
 | ------------------------------- | -------------- | ---------------------------------------- |
-| `TELETHON_API_ID`               | —              | Telegram app ID (required)               |
-| `TELETHON_API_HASH`             | —              | Telegram app hash (required)             |
-| `TELETHON_SESSION`              | —              | String session from login.py (required)  |
+| `TELETHON_API_ID`               | Unset | Telegram app ID (required)               |
+| `TELETHON_API_HASH`             | Unset | Telegram app hash (required)             |
+| `TELETHON_SESSION`              | Unset | String session from login.py (required)  |
 | `TELETHON_AUTH_KEY`             | `lulz-4-security` | Bearer token for REST + MCP auth      |
-| `TELETHON_PROXY`                | —              | SOCKS5 proxy (`socks5://user:pass@host:port`) |
+| `TELETHON_PROXY`                | Unset | SOCKS5 proxy (`socks5://user:pass@host:port`) |
 | `TELETHON_REQUEST_TIMEOUT`      | `60`           | Telegram API request timeout (seconds)   |
 | `TELETHON_FLOOD_SLEEP_THRESHOLD`| `60`           | Auto-sleep on flood wait up to this many seconds |
 | `TIMEOUT_TELETHON`              | `60s`          | Nginx proxy timeout                      |
@@ -46,7 +46,7 @@ Telegram client at `/telethon/`. Backed by [docker-telethon-plus](https://github
 With `TELETHON=1`, the `/telethon/` route fronts a Telegram client using the official MTProto user-account API. Requires `TELETHON_API_ID` / `TELETHON_API_HASH` from [my.telegram.org/apps](https://my.telegram.org/apps) and a string session in `TELETHON_SESSION`. Bearer auth via `TELETHON_AUTH_KEY`.
 
 ```bash
-# who am I — verifies the session is authorized
+# who am I, verifies the session is authorized
 curl http://localhost:4000/telethon/api/me \
   -H "Authorization: Bearer $TELETHON_AUTH_KEY"
 

@@ -1,6 +1,6 @@
 # MCP Tool Ecosystem
 
-The [Model Context Protocol](https://modelcontextprotocol.io/) is what makes this gateway more than just an LLM router. Multiple MCP servers can be registered in LiteLLM (all optional, enabled via `.env` flags). Any model that supports tool use (function calling) can invoke these tools during a conversation — the model decides when and how to use them based on the user's request.
+The [Model Context Protocol](https://modelcontextprotocol.io/) is what makes this gateway more than just an LLM router. Multiple MCP servers can be registered in LiteLLM (all optional, enabled via `.env` flags). Any model that supports tool use (function calling) can invoke these tools during a conversation, the model decides when and how to use them based on the user's request.
 
 This means you can ask a Groq model to browse a website, take a screenshot, upload it to object storage, and return the public URL ��� and it will orchestrate all of that autonomously through MCP tool calls.
 
@@ -8,7 +8,7 @@ This means you can ask a Groq model to browse a website, take a screenshot, uplo
 
 Bearer-key connections need no OAuth registration. For an OAuth-based MCP server or client, configure the browser-facing HTTPS origin and complete authorization in the admin UI. See [MCP OAuth and trusted proxy setup](mcp-oauth.md).
 
-The gateway exposes a single aggregated MCP endpoint that proxies every active MCP-capable server (which servers are active depends on which `.env` flags are set — see `active_mcp_servers()` in `litellm/build-config.py`):
+The gateway exposes a single aggregated MCP endpoint that proxies every active MCP-capable server (which servers are active depends on which `.env` flags are set. See `active_mcp_servers()` in `litellm/build-config.py`):
 
 ```
 POST http://localhost:4000/mcp/
@@ -54,7 +54,7 @@ Stealth browser automation. All interactions are undetectable by bot detection s
 
 ### run_script
 
-Execute a multi-step browser automation script. Takes a `steps` array where each step is a browser action. All steps execute sequentially on the same replica in a single round-trip — no LiteLLM overhead between steps.
+Execute a multi-step browser automation script. Takes a `steps` array where each step is a browser action. All steps execute sequentially on the same replica in a single round-trip, no LiteLLM overhead between steps.
 
 Available actions (each is one step within `run_script`):
 
@@ -79,10 +79,10 @@ Available actions (each is one step within `run_script`):
 
 ### Usage notes
 
-- Browser sessions are sticky — each MCP session is pinned to one replica by `Mcp-Session-Id` header. Maintain session continuity across tool calls within a conversation.
-- `system_click` / `system_type` use OS-level input simulation (PyAutoGUI) — completely undetectable, as they bypass CDP entirely.
+- Browser sessions are sticky. Each MCP session is pinned to one replica by `Mcp-Session-Id` header. Maintain session continuity across tool calls within a conversation.
+- `system_click` / `system_type` use OS-level input simulation (PyAutoGUI), completely undetectable, as they bypass CDP entirely.
 - For page parsing, `get_interactive_elements` returns coordinates alongside element metadata, so you can click by coordinates instead of guessing CSS selectors.
-- The same actions are also available individually via the browser REST API at `/stealthy-auto-browse/` — see [the browser service page](services/browser.md) for REST API examples.
+- The same actions are also available individually via the browser REST API at `/stealthy-auto-browse/`. See [the browser service page](services/browser.md) for REST API examples.
 
 ## hybrids3 (`HYBRIDS3=1`)
 
@@ -100,13 +100,13 @@ Object storage operations. Upload, download, list, and manage files in storage b
 
 ### Auth in tool calls
 
-Each tool accepts an `auth_key` parameter — the bucket's private key or the master key. For the `uploads` bucket (public-read), reads need no `auth_key`. Writes always need it.
+Each tool accepts an `auth_key` parameter, the bucket's private key or the master key. For the `uploads` bucket (public-read), reads need no `auth_key`. Writes always need it.
 
 ```
 # example: upload via MCP
 upload_object(bucket="uploads", key="images/photo.png", content="<base64>", auth_key="$HYBRIDS3_UPLOADS_KEY")
 
-# example: public download — no auth needed
+# example: public download, no auth needed
 download_object(bucket="uploads", key="images/photo.png")
 
 # example: generate presigned URL for a private object
@@ -115,7 +115,7 @@ presign_url(bucket="private-data", key="report.pdf", auth_key="$HYBRIDS3_MASTER_
 
 ## claudebox (`CLAUDEBOX=1`)
 
-Agentic Claude Code backed by your Claude subscription or Anthropic API key. Each tool call runs through Claude Code's full agentic loop — it can read/write files, run shell commands, install packages, browse the web, and use tools within an isolated workspace. This is not a text generation call; it is a full agentic execution.
+Agentic Claude Code backed by your Claude subscription or Anthropic API key. Each tool call runs through Claude Code's full agentic loop. It can read/write files, run shell commands, install packages, browse the web, and use tools within an isolated workspace. This is not a text generation call; it is a full agentic execution.
 
 | Tool          | Description                                                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,14 +134,14 @@ Agentic Claude Code backed by your Claude subscription or Anthropic API key. Eac
 | `model`               | string | `haiku`, `sonnet`, `opus`, or full model name                            | account default |
 | `system_prompt`       | string | Replace the default system prompt entirely                               | _(none)_        |
 | `append_system_prompt`| string | Append to the default system prompt without replacing it                 | _(none)_        |
-| `json_schema`         | string | JSON Schema string — Claude returns JSON matching this schema            | _(none)_        |
+| `json_schema`         | string | JSON Schema string, Claude returns JSON matching this schema            | _(none)_        |
 | `effort`              | string | Reasoning effort: `low`, `medium`, `high`, `max`                        | _(none)_        |
 | `no_continue`         | bool   | Start a fresh session instead of continuing the previous one             | `false`         |
 | `resume`              | string | Resume a specific session by session ID                                  | _(none)_        |
 
 ### Workspace isolation
 
-Each `workspace` value gets its own directory, file context, and conversation history. A workspace can only run one Claude process at a time — concurrent `claude_run` calls to the same workspace return an error. Use different workspace names for parallel work.
+Each `workspace` value gets its own directory, file context, and conversation history. A workspace can only run one Claude process at a time, concurrent `claude_run` calls to the same workspace return an error. Use different workspace names for parallel work.
 
 ```
 # safe: parallel execution in different workspaces
@@ -157,7 +157,7 @@ claude_run(prompt="task B", workspace="shared")  # 409 if first is still running
 
 [pi-coding-agent](https://github.com/earendil-works/pi-mono) wrapped by [pibox](https://github.com/psyb0t/docker-pibox) and pointed at [z.ai](https://z.ai)'s Anthropic-compatible API (GLM models). Same agentic capabilities and workspace-scoped file operations as `claudebox`, plus a `/files/*` CRUD API. Use this when you want agentic execution without touching your Claude subscription or API key budget.
 
-The pibox-zai instance runs in a separate container — workspaces are not shared with claudebox.
+The pibox-zai instance runs in a separate container, workspaces are not shared with claudebox.
 
 ## pibox (`PIBOX=1`)
 
@@ -167,7 +167,7 @@ It runs in its own container with its own workspace, shared with neither claudeb
 
 ## mcp_tools (auto-enabled with image/TTS/search providers)
 
-Media generation and web search tools. Auto-enabled when any image, TTS, or search provider is active (HuggingFace, OpenAI, talkies, IMAGIES, SearXNG). Discovers available models dynamically from LiteLLM at startup — tool descriptions include the list of available models and defaults. Auth via `MCP_TOOLS_AUTH_TOKEN`.
+Media generation and web search tools. Auto-enabled when any image, TTS, or search provider is active (HuggingFace, OpenAI, talkies, IMAGIES, SearXNG). Discovers available models dynamically from LiteLLM at startup, tool descriptions include the list of available models and defaults. Auth via `MCP_TOOLS_AUTH_TOKEN`.
 
 Image and TTS tools return structured JSON with all parameters used and a persistent URL to the result file (uploaded to HybridS3). No base64 blobs are sent to the LLM.
 
@@ -211,9 +211,9 @@ If an invalid model is requested, the tool returns an error JSON with the list o
 
 ---
 
-## telethon — Telegram client (`TELETHON=1`)
+## Telegram client (`TELETHON=1`) {#telethon--telegram-client-telethon1}
 
-MCP server backed by [docker-telethon-plus](https://github.com/psyb0t/docker-telethon-plus). Gives any function-calling model full Telegram client access — read and send messages, manage groups, forward files.
+MCP server backed by [docker-telethon-plus](https://github.com/psyb0t/docker-telethon-plus). Gives any function-calling model full Telegram client access. Read and send messages, manage groups, forward files.
 
 Requires `TELETHON_API_ID`, `TELETHON_API_HASH`, and `TELETHON_SESSION` in `.env`. See [the Telethon service page](services/telethon.md) for setup.
 
@@ -241,16 +241,16 @@ All chat references accept: `@username`, phone number, `t.me/...` link, or numer
 
 ---
 
-## predictalot — Time-series forecasting (`PREDICTALOT=1` or `PREDICTALOT_CUDA=1`)
+## predictalot, Time-series forecasting (`PREDICTALOT=1` or `PREDICTALOT_CUDA=1`)
 
 MCP server backed by [docker-predictalot](https://github.com/psyb0t/docker-predictalot). Exposes five foundation forecasters across six forecast types: **univariate**, **multivariate**, **covariates_past**, **covariates_future**, **covariates_both**, **samples**. A model only has a tool under a type if it implements that modality (e.g. `timesfm-2.5` only appears under `univariate`; `chronos-2` is the only `covariates_future` member).
 
-> **v1.0.0 surface note.** Upstream v1.0.0 also ships a tabular-ML family (`/v1/tabular/*` — 9 supervised backends + 3 meta-learners) but does NOT register those as MCP tools. The catalog below is foundation-model forecasting plus the `unload_models` lifecycle tool. Tabular work goes through direct REST against `/predictalot/v1/tabular/*` (see [the predictalot service page](services/predictalot.md#tabular-ml--train-a-direction-classifier-and-forecast) for the train + forecast shape).
+> Predictalot exposes tabular ML through REST at `/predictalot/v1/tabular/*`. See [how to train a classifier and forecast](services/predictalot.md#tabular-ml--train-a-direction-classifier-and-forecast). The MCP tools cover forecasting and unloading models.
 
 **27 tools total**: three forecasting families plus one lifecycle tool:
-- `forecast_<type>_<model>` — single-model forecast for a specific (type, model) cell. 18 of these (5+3+2+1+1+2 across types).
-- `forecast_<type>_ensemble` — per-type weighted-mean ensemble across all the type's members. 6 of these.
-- `list_<type>_models` — per-type listing of member slugs + loaded/unloaded status. 6 of these.
+- `forecast_<type>_<model>`, single-model forecast for a specific (type, model) cell. 18 of these (5+3+2+1+1+2 across types).
+- `forecast_<type>_ensemble`, per-type weighted-mean ensemble across all the type's members. 6 of these.
+- `list_<type>_models`, per-type listing of member slugs + loaded/unloaded status. 6 of these.
 - `unload_models` (upstream v1.2.0): releases every resident foundation model and its Torch and CUDA memory. Fails while a forecast is running.
 
 Naming convention: model slug dashes/dots become underscores (`sundial-base-128m` → `sundial_base_128m`, `timesfm-2.5` → `timesfm_2_5`). Each `forecast_<type>_<model>` argument shape mirrors the HTTP body flattened to kwargs:
@@ -283,7 +283,7 @@ Via LiteLLM's `/mcp/` aggregator each tool is prefixed `predictalot-` (e.g. `pre
 | `context_length`  | int                 | Max history points to feed the model (per-model defaults differ)   | per-model          |
 | `unload`          | bool                | Tear the model down after this call to free RAM/VRAM               | `false`            |
 
-`forecast_ensemble` additionally accepts a `weights: {slug: float}` map — weight `0` disables a model, omitted entries default to `1.0`.
+`forecast_ensemble` additionally accepts a `weights: {slug: float}` map, weight `0` disables a model, omitted entries default to `1.0`.
 
 ---
 
@@ -304,9 +304,9 @@ Via LiteLLM's `/mcp/` aggregator the tools are prefixed `decidealot-` (CPU) and 
 
 ---
 
-## mailbox — IMAP+SMTP gateway (`MAILBOX=1`)
+## Mailbox (`MAILBOX=1`) {#mailbox--imapsmtp-gateway-mailbox1}
 
-MCP server backed by [docker-mailbox](https://github.com/psyb0t/docker-mailbox). Flat tool set across all configured accounts — every per-account tool takes a `mailbox` argument (name or address). Same bearer/HTTP wire shape, one MCP catalog regardless of how many inboxes are configured.
+MCP server backed by [docker-mailbox](https://github.com/psyb0t/docker-mailbox). Flat tool set across all configured accounts, every per-account tool takes a `mailbox` argument (name or address). Same bearer/HTTP wire shape, one MCP catalog regardless of how many inboxes are configured.
 
 See [the mailbox service page](services/mailbox.md) for the full setup (config schema, credentials handling, host bind-mount).
 
@@ -335,36 +335,36 @@ The current Mailbox catalog also includes replies, draft management, raw message
 | `folder`    | `str`                 | IMAP folder name                                                     | `INBOX`       |
 | `limit`     | int                   | Max messages to return                                               | 50            |
 | `unseen`    | bool                  | Only unseen messages                                                 | `false`       |
-| `from`      | `str`                 | Filter by sender                                                     | —             |
+| `from`      | `str`                 | Filter by sender                                                     | Unset |
 | `reader`    | bool                  | Strip HTML body to clean text/markdown (html2text)                   | `false`       |
 
 See the [docker-mailbox README](https://github.com/psyb0t/docker-mailbox) for the full per-tool parameter shape, including `send`'s `to`/`cc`/`bcc`/`subject`/`body`/`attachments` and bulk-update semantics.
 
 ---
 
-## flickies — Video toolkit (`FLICKIES=1` or `FLICKIES_CUDA=1`)
+## flickies, Video toolkit (`FLICKIES=1` or `FLICKIES_CUDA=1`)
 
-MCP server backed by [docker-flickies](https://github.com/psyb0t/docker-flickies). Sibling of audiolla (audio) and talkies (speech) — lipsync, face restore, and ffmpeg ops behind one wire format.
+MCP server backed by [docker-flickies](https://github.com/psyb0t/docker-flickies). Sibling of audiolla (audio) and talkies (speech), lipsync, face restore, and ffmpeg ops behind one wire format.
 
 **11 tools, three families:**
 
-- **Lipsync** — `lipsync`. Engines: `latentsync-1.5` (Apache-2.0, CUDA-only, ~8 GB VRAM, default), `wav2lip` / `wav2lip-gan` (LRS2 non-commercial, gated on `FLICKIES_ENABLE_NONCOMMERCIAL=1`).
-- **Face restore** — `restore`. Engine: `gfpgan` (GFPGAN v1.4, Apache-2.0, CUDA-only). Chains after Wav2Lip to fix the soft 96×96 mouth crop, or stand-alone on any video.
-- **ffmpeg ops** (CPU, no GPU needed) — `trim`, `concat`, `transcode` (mp4 / mov / webm / gif + fps + codec change), `scale`, `mux_audio`, `extract_audio`, `thumbnail_grid`.
-- **Info** — `info` (ffprobe metadata), `list_engines` (configured engines + load state).
+- **Lipsync.** `lipsync`. Engines: `latentsync-1.5` (Apache-2.0, CUDA-only, ~8 GB VRAM, default), `wav2lip` / `wav2lip-gan` (LRS2 non-commercial, gated on `FLICKIES_ENABLE_NONCOMMERCIAL=1`).
+- **Face restore.** `restore`. Engine: `gfpgan` (GFPGAN v1.4, Apache-2.0, CUDA-only). Chains after Wav2Lip to fix the soft 96×96 mouth crop, or stand-alone on any video.
+- **ffmpeg ops** (CPU, no GPU needed), `trim`, `concat`, `transcode` (mp4 / mov / webm / gif + fps + codec change), `scale`, `mux_audio`, `extract_audio`, `thumbnail_grid`.
+- **Info.** `info` (ffprobe metadata), `list_engines` (configured engines + load state).
 
-Same JSON-body contract as audiolla — every tool takes a request body; **the only multipart route is `PUT /v1/files/{path}` for staging raw bytes**. Video-producing tools require `output_path` (server stages under `${DATA_DIR_FLICKIES}/files` — fetch via `GET /v1/files/<path>`) XOR `output_url` (server PUTs to a presigned URL). Input is `file_path` (FILES_DIR-relative, after staging) XOR `file_url` (server fetches, subject to `FLICKIES_ALLOW_PRIVATE_FETCH`).
+Same JSON-body contract as audiolla, every tool takes a request body; **the only multipart route is `PUT /v1/files/{path}` for staging raw bytes**. Video-producing tools require `output_path` (server stages under `${DATA_DIR_FLICKIES}/files`, fetch via `GET /v1/files/<path>`) XOR `output_url` (server PUTs to a presigned URL). Input is `file_path` (FILES_DIR-relative, after staging) XOR `file_url` (server fetches, subject to `FLICKIES_ALLOW_PRIVATE_FETCH`).
 
 Via LiteLLM's `/mcp/` aggregator each tool is prefixed `flickies-` (e.g. `flickies-lipsync`) on the CPU variant and `flickies_cuda-` on the CUDA variant. Direct calls to `/flickies/v1/mcp/` see the raw, unprefixed names.
 
-Hot-swap eviction: one engine resident at a time per container — different model requested → current model evicted. Idle longer than `FLICKIES_IDLE_UNLOAD_SECS` (default 600) → unloaded by the sweeper.
+Hot-swap eviction: one engine resident at a time per container, different model requested → current model evicted. Idle longer than `FLICKIES_IDLE_UNLOAD_SECS` (default 600) → unloaded by the sweeper.
 
 | Tool             | Description |
 | ---------------- | ----------- |
 | `list_engines`   | Configured engines + their loaded/unloaded state + license posture |
-| `info`           | ffprobe metadata — duration, codec, fps, dimensions, bitrate |
+| `info`           | ffprobe metadata, duration, codec, fps, dimensions, bitrate |
 | `lipsync`        | Sync mouth to new audio (LatentSync 1.5 default, Wav2Lip / -GAN behind the noncommercial gate) |
-| `restore`        | GFPGAN face restoration — sharpens / de-blurs faces frame-by-frame |
+| `restore`        | GFPGAN face restoration, sharpens / de-blurs faces frame-by-frame |
 | `transcode`      | Codec / format / fps / bitrate change. Handles gif output. |
 | `trim`           | Cut by start_sec / end_sec |
 | `concat`         | Concatenate N inputs (re-encode or stream copy) |

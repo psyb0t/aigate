@@ -8,7 +8,7 @@ The current service supports scoped tokens, replies, drafts, attachments, thread
 
 Reading a message no longer marks it seen. Deleting moves it to Trash; permanent deletion requires an explicit request from Trash and server support. SMTP sender addresses must match a configured identity. TLS certificates are verified, so private mail servers need a trusted CA bundle. MCP errors now carry a structured `error` object. Back up the `mailbox-state` volume with the account config; removing the volume loses local audit and delivery state.
 
-Not registered with LiteLLM (no chat/completion surface). MCP is enabled by default via LiteLLM's `/mcp/` aggregator with a flat tool set (`mailbox-mailboxes`, `mailbox-inbox`, `mailbox-list_messages`, `mailbox-get_message`, `mailbox-search`, `mailbox-send`, `mailbox-mark_seen`, `mailbox-move`, `mailbox-delete`, …) — every per-account op takes `mailbox` as a parameter, so 100 inboxes ship the same handful of tools.
+Not registered with LiteLLM (no chat/completion surface). MCP is enabled by default via LiteLLM's `/mcp/` aggregator with a flat tool set (`mailbox-mailboxes`, `mailbox-inbox`, `mailbox-list_messages`, `mailbox-get_message`, `mailbox-search`, `mailbox-send`, `mailbox-mark_seen`, `mailbox-move`, `mailbox-delete`, …), every per-account op takes `mailbox` as a parameter, so 100 inboxes ship the same handful of tools.
 
 | Endpoint        | URL                                  | Auth         |
 | --------------- | ------------------------------------ | ------------ |
@@ -22,7 +22,7 @@ Not registered with LiteLLM (no chat/completion surface). MCP is enabled by defa
 
 ### Setup
 
-1. Copy `mailbox/config.example.yaml` to a host path **outside git history** (recommended: `.data/mailbox/config.yaml` — `.data/**` is gitignored).
+1. Copy `mailbox/config.example.yaml` to a host path **outside git history** (recommended: `.data/mailbox/config.yaml`, `.data/**` is gitignored).
 2. Fill in the IMAP/SMTP creds for each account.
 3. Put at least one bearer token in `auth.tokens:` and mirror it as `MAILBOX_AUTH_TOKEN` in `.env` (the MCP aggregator uses this to reach `/mailbox/mcp`).
 4. Set `MAILBOX_CONFIG` in `.env` to the absolute or repo-relative path of the YAML.
@@ -33,13 +33,13 @@ curl -s http://localhost:4000/mailbox/mailboxes -H "Authorization: Bearer $MAILB
 curl -s "http://localhost:4000/mailbox/inbox?limit=5" -H "Authorization: Bearer $MAILBOX_AUTH_TOKEN" | jq
 ```
 
-The config file holds **plaintext IMAP/SMTP passwords + bearer tokens** — treat it like a private key. Never commit. `Makefile`'s `check_file_vars` validates `MAILBOX_CONFIG` resolves to an existing file before bringing the stack up.
+The config file holds **plaintext IMAP/SMTP passwords + bearer tokens**, treat it like a private key. Never commit. `Makefile`'s `check_file_vars` validates `MAILBOX_CONFIG` resolves to an existing file before bringing the stack up.
 
 ### Environment variables
 
 | Variable               | Default                  | Description                                                          |
 | ---------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `MAILBOX_CONFIG`       | — (required)             | Host path to the mailbox YAML config                                 |
+| `MAILBOX_CONFIG`       |, (required)             | Host path to the mailbox YAML config                                 |
 | `MAILBOX_AUTH_TOKEN`   | `change-me-mailbox-auth` | Bearer token; MUST also appear in the YAML's `auth.tokens:`          |
 | `TIMEOUT_MAILBOX`      | `120s`                   | Nginx proxy timeout (IMAP fetches can be slow on large folders)      |
 | `MAILBOX_MEM_LIMIT`    | `256m`                   | Container memory limit                                               |
@@ -80,7 +80,7 @@ curl -X DELETE http://localhost:4000/mailbox/mailboxes/work/messages/<uid> \
   -H "Authorization: Bearer $MAILBOX_AUTH_TOKEN"
 ```
 
-The MCP catalog is flat regardless of how many accounts you've configured — per-account tools take a `mailbox` parameter (name or address) instead of namespacing.
+The MCP catalog is flat regardless of how many accounts you've configured, per-account tools take a `mailbox` parameter (name or address) instead of namespacing.
 
 → [mailbox configuration](#environment-variables) · [mailbox MCP tools](../mcp-tools.md#mailbox--imapsmtp-gateway-mailbox1)
 

@@ -25,7 +25,7 @@ Base URLs: `http://localhost:4000/claudebox/` (Claude Code via OAuth/API key) an
 
 | Method | Path                                  | Description                                              |
 | ------ | ------------------------------------- | -------------------------------------------------------- |
-| `GET`  | `/claudebox/health`                   | Health check — no auth required                          |
+| `GET`  | `/claudebox/health`                   | Health check, no auth required                          |
 | `GET`  | `/claudebox/status`                   | Returns which workspaces currently have running Claude processes |
 | `POST` | `/claudebox/run`                      | Run a prompt through Claude Code                         |
 | `POST` | `/claudebox/run/cancel?workspace=<x>` | Kill the running Claude process in a workspace           |
@@ -35,7 +35,7 @@ Base URLs: `http://localhost:4000/claudebox/` (Claude Code via OAuth/API key) an
 | `GET`  | `/claudebox/files`                    | List files in the root workspace directory               |
 | `DELETE`| `/claudebox/files/<workspace>/<path>`| Delete a file from a workspace                           |
 
-### POST /claudebox/run — request body
+### POST /claudebox/run, request body
 
 | Field                | Type   | Description                                                              | Default         |
 | -------------------- | ------ | ------------------------------------------------------------------------ | --------------- |
@@ -44,7 +44,7 @@ Base URLs: `http://localhost:4000/claudebox/` (Claude Code via OAuth/API key) an
 | `model`              | string | `haiku`, `sonnet`, `opus`, or full model name                            | account default |
 | `systemPrompt`       | string | Replace the default system prompt entirely                               | _(none)_        |
 | `appendSystemPrompt` | string | Append to the default system prompt without replacing it                 | _(none)_        |
-| `jsonSchema`         | string | JSON Schema string — Claude returns JSON matching this schema            | _(none)_        |
+| `jsonSchema`         | string | JSON Schema string, Claude returns JSON matching this schema            | _(none)_        |
 | `effort`             | string | Reasoning effort: `low`, `medium`, `high`, `max`                        | _(none)_        |
 | `outputFormat`       | string | `json` or `json-verbose` (includes full tool call history)               | `json`          |
 | `noContinue`         | bool   | Start a fresh session instead of continuing the previous one             | `false`         |
@@ -121,7 +121,7 @@ Custom headers for workspace control:
 
 A streaming request can also carry the agent's own event records. Send `"stream_options": {"include_aicodebox_events": true}` together with `"stream": true` and the response adds named `aicodebox.native` SSE events next to the normal OpenAI chunks. Each one wraps a raw record from the agent, such as session start, partial messages, tool calls, and the final result. The content chunks and `[DONE]` are unchanged. Sending the option without `"stream": true` returns `400`. The pibox services accept the same option at `/pibox-zai/openai/v1/chat/completions` and `/pibox/openai/v1/chat/completions`.
 
-Note: `temperature`, `max_tokens`, `tools`, and other standard OpenAI fields are accepted but silently ignored — Claude Code manages these internally.
+Note: `temperature`, `max_tokens`, `tools`, and other standard OpenAI fields are accepted but silently ignored, Claude Code manages these internally.
 
 ### MCP server
 
@@ -129,7 +129,7 @@ Claudebox exposes an MCP server at `/claudebox/mcp/`. Tools: `claude_run`, `read
 
 ### Workspace isolation
 
-Each workspace subpath gets its own directory, file context, and conversation history. Only one Claude process can run per workspace at a time — concurrent requests return 409. Use different workspace names for parallel work:
+Each workspace subpath gets its own directory, file context, and conversation history. Only one Claude process can run per workspace at a time, concurrent requests return 409. Use different workspace names for parallel work:
 
 ```bash
 # these run concurrently without conflicting
@@ -147,18 +147,18 @@ curl -X POST http://localhost:4000/claudebox/run \
 
 ## Usage
 
-### Agentic coding — Claudebox + Pibox-zai
+### Agentic coding, Claudebox + Pibox-zai
 
-Two agentic services wrap a coding agent in a Docker container and expose it as an API. Each request runs the agent's full loop — read/write files, run shell commands, install packages, browse the web, use tools, all within an isolated workspace.
+Two agentic services wrap a coding agent in a Docker container and expose it as an API. Each request runs the agent's full loop. Read/write files, run shell commands, install packages, browse the web, use tools, all within an isolated workspace.
 
-- **[Claudebox](https://github.com/psyb0t/docker-claudebox)** — Claude Code, OAuth token or Anthropic API key. Models: `claudebox-haiku`, `claudebox-sonnet`, `claudebox-opus`.
-- **[Pibox-zai](https://github.com/psyb0t/docker-pibox)** — [pi-coding-agent](https://github.com/earendil-works/pi-mono) on a GLM Coding Plan. Models: `pibox-zai-glm-5.3`, `pibox-zai-glm-5.3-flash`. Adds `/files/*` CRUD plus optional Telegram + cron modes.
+- **[Claudebox](https://github.com/psyb0t/docker-claudebox).** Claude Code, OAuth token or Anthropic API key. Models: `claudebox-haiku`, `claudebox-sonnet`, `claudebox-opus`.
+- **[Pibox-zai](https://github.com/psyb0t/docker-pibox).** [pi-coding-agent](https://github.com/earendil-works/pi-mono) on a GLM Coding Plan. Models: `pibox-zai-glm-5.3`, `pibox-zai-glm-5.3-flash`. Adds `/files/*` CRUD plus optional Telegram + cron modes.
 
 Both speak the Anthropic wire protocol and expose the same shape of API (sync + async `/run`, OpenAI-compatible `/v1/chat/completions`, MCP server).
 
 ### Via LiteLLM chat completions
 
-The simplest way — just use claudebox models in the standard chat API:
+The simplest way, just use claudebox models in the standard chat API:
 
 ```bash
 curl http://localhost:4000/chat/completions \
@@ -250,7 +250,7 @@ curl http://localhost:4000/claudebox/files/analysis/report.md \
 
 ### Always-active skills
 
-Drop a `SKILL.md` file into a named subdirectory under `.data/claudebox/config/.always-skills/` — it will be injected into the system prompt of every Claude invocation automatically. No restarts needed. Applies to API, MCP, chat, everything.
+Drop a `SKILL.md` file into a named subdirectory under `.data/claudebox/config/.always-skills/`. It will be injected into the system prompt of every Claude invocation automatically. No restarts needed. Applies to API, MCP, chat, everything.
 
 ```
 .data/claudebox/config/.always-skills/
@@ -266,7 +266,7 @@ When writing Python, always use pathlib for file paths, never os.path.
 Always write tests alongside implementations.
 ```
 
-Skills stack — every `SKILL.md` found is appended in alphabetical order by directory name. Per-request `appendSystemPrompt` or `X-Claude-Append-System-Prompt` is appended after always-skills, so per-request instructions take precedence.
+Skills stack, every `SKILL.md` found is appended in alphabetical order by directory name. Per-request `appendSystemPrompt` or `X-Claude-Append-System-Prompt` is appended after always-skills, so per-request instructions take precedence.
 
 ---
 

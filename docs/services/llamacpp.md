@@ -1,4 +1,4 @@
-# llamacpp / llamacpp-cuda — GGUF + vision VLMs
+# llamacpp / llamacpp-cuda, GGUF + vision VLMs
 
 > Profile flags: `LLAMACPP=1` (CPU) / `LLAMACPP_CUDA=1` (NVIDIA GPU).
 > Sister service to vllm-wrap; serves GGUF and supports vision models via `mmproj`.
@@ -7,16 +7,16 @@ Supervised `llama-server` wrapper mirroring the vllm-wrap lifecycle surface (`/a
 
 Base images pinned by digest: `ghcr.io/ggml-org/llama.cpp:server@sha256:7d02b045...` (CPU) and `:server-cuda@sha256:841b199a...` (CUDA), both upstream build `b9603` (rev `ba1df050f3dc78...`). Wrapper code lives in `llamacpp/src/llamacpp_wrap/` and mirrors `vllm/src/vllm_wrap/` 1-for-1.
 
-## Default model — Surya OCR 2
+## Default model, Surya OCR 2
 
-`datalab-to/surya-ocr-2-gguf` (revision `6a3a4c30e5e74...`, ~650M params, Apache-2.0 code / modified AI Pubs Open Rail-M weights, free for research / personal / startups <$5M ARR). One VLM that handles **OCR**, **layout detection**, and **table recognition** — behaviour switches on the **prompt string**, not on the model.
+`datalab-to/surya-ocr-2-gguf` (revision `6a3a4c30e5e74...`, ~650M params, Apache-2.0 code / modified AI Pubs Open Rail-M weights, free for research / personal / startups <$5M ARR). One VLM that handles **OCR**, **layout detection**, and **table recognition**, behaviour switches on the **prompt string**, not on the model.
 
 > **Surya prompts are training-time contracts.** Paraphrasing them produces unpredictable output mode (the model emits a layout-JSON instead of OCR-HTML when given a generic "transcribe this" prompt). Pass the literal strings below verbatim.
 
 ### Available slugs
 
 - `LLAMACPP=1` → `local-llamacpp-surya-ocr-2` (CPU)
-- `LLAMACPP_CUDA=1` → `local-llamacpp-cuda-surya-ocr-2` (CUDA — strongly preferred for interactive workloads)
+- `LLAMACPP_CUDA=1` → `local-llamacpp-cuda-surya-ocr-2` (CUDA, strongly preferred for interactive workloads)
 - `LLAMACPP_CUDA=1` → `local-llamacpp-cuda-qwen3-8b` (CUDA embeddings for Contrastive-LM CLM)
 
 ### Qwen3 8B CLM encoder
@@ -52,11 +52,11 @@ The CUDA pull sidecar downloads only `Qwen3-8B-Q8_0.gguf`, about 8.71 GB, not ev
 | A full document page with **dense / complex** layout | Higher-accuracy text in reading order | **Layout → crop → Block OCR per block** | Slower but more accurate on multi-column / heavy-illustration / scan-quality pages. Also lets you skip `Picture` / `Figure` / `BlankPage` blocks. |
 | A full page; just want to know WHERE blocks are | Block positions, no text yet | **Layout only** | Use to budget downstream OCR cost (the `count` field per block) or to route specific blocks differently (e.g. Tables → table-rec, Text → OCR, Picture → image-captioning). |
 | A page with a table on it | The table's grid structure | **Layout → crop the `Table` block → Table recognition** | `table_rec` on the raw full page produces unreliable output. You **must** crop to a tight table region first. |
-| Multi-page PDF | All pages OCR'd | **Send the PDF directly** in `image_url.url` (data URL or http URL) — the wrapper rasterizes each page, runs the per-page chat completion, and stitches the responses. Per-mode stitching: full-page → `<div data-page="N">` wrappers, layout / table → `"page": N` field per JSON entry, block → 400 (single-image only, crop first). See the "PDF input — server-side handling" section below. | Or pre-rasterize client-side and loop one PNG per call if you need fine-grained control over which pages to send. |
+| Multi-page PDF | All pages OCR'd | **Send the PDF directly** in `image_url.url` (data URL or http URL), the wrapper rasterizes each page, runs the per-page chat completion, and stitches the responses. Per-mode stitching: full-page → `<div data-page="N">` wrappers, layout / table → `"page": N` field per JSON entry, block → 400 (single-image only, crop first). See the "PDF input, server-side handling" section below. | Or pre-rasterize client-side and loop one PNG per call if you need fine-grained control over which pages to send. |
 
 ## Workflow recipes
 
-### Recipe A — one-call full-page OCR (simplest)
+### Recipe A, one-call full-page OCR (simplest)
 
 ```
 rasterize page (96 DPI) → POST /v1/chat/completions w/ full-page OCR prompt → HTML
@@ -64,7 +64,7 @@ rasterize page (96 DPI) → POST /v1/chat/completions w/ full-page OCR prompt �
 
 Single call. Good first try. If accuracy is poor on complex layouts, switch to Recipe B.
 
-### Recipe B — layout-then-OCR per block (higher accuracy)
+### Recipe B, layout-then-OCR per block (higher accuracy)
 
 ```
 rasterize page (96 DPI)
@@ -77,13 +77,13 @@ rasterize page (96 DPI)
 │     crop image to bbox → POST /v1/chat/completions w/ table-rec prompt
 │         → JSON [{label: "Row"|"Col", bbox}, ...]
 ├─ skip blocks where label in {Picture, Figure, Diagram, BlankPage, ChemicalBlock}
-│     (they're not text — caption them separately via a different VLM if needed)
+│     (they're not text,  caption them separately via a different VLM if needed)
 └─ assemble HTML in reading-order (layout returns blocks pre-sorted)
 ```
 
 This is what the upstream `surya-ocr` Python lib does when you call `RecognitionPredictor` with `full_page=False`. If you don't want to implement it yourself, point the Python lib at our endpoint (see "Upstream Python lib drop-in" below).
 
-### Recipe C — multi-page PDF, mixed pipeline
+### Recipe C, multi-page PDF, mixed pipeline
 
 ```
 for page in pages of PDF:
@@ -94,13 +94,13 @@ for page in pages of PDF:
     accumulate HTML
 ```
 
-Don't try to send a whole multi-page PDF in one call — Surya is single-image. Rasterize per-page client-side.
+Don't try to send a whole multi-page PDF in one call, Surya is single-image. Rasterize per-page client-side.
 
-## curl recipes — one per prompt mode
+## curl recipes, one per prompt mode
 
-Image input accepts both `data:image/...;base64,...` inline payloads AND `http(s)://...` URLs (the wrapper transparently fetches URLs and rewrites them before forwarding — `llama-server`'s `mtmd` only accepts data URLs natively).
+Image input accepts both `data:image/...;base64,...` inline payloads AND `http(s)://...` URLs (the wrapper transparently fetches URLs and rewrites them before forwarding, `llama-server`'s `mtmd` only accepts data URLs natively).
 
-### Block OCR — one tight crop
+### Block OCR, one tight crop
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -122,7 +122,7 @@ curl http://localhost:4000/v1/chat/completions \
 #   tables in <table>...</table>, prose in <p> / <h1>-<h5> / <div> etc.
 ```
 
-### Full-page OCR — whole document image
+### Full-page OCR, whole document image
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -147,7 +147,7 @@ curl http://localhost:4000/v1/chat/completions \
 #   ...
 ```
 
-### Layout detection — no OCR, just block positions
+### Layout detection, no OCR, just block positions
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -172,12 +172,12 @@ curl http://localhost:4000/v1/chat/completions \
 #     {"label": "Picture",       "bbox": "100 410 900 700", "count": 0},
 #     {"label": "Table",         "bbox": "100 720 900 1000", "count": 30}
 #   ]
-# `count` is the model's per-block OCR-token estimate (rounded to 50) —
+# `count` is the model's per-block OCR-token estimate (rounded to 50),
 # pass it (plus a safety margin) as max_tokens when you feed each crop
 # back through Block OCR.
 ```
 
-### Table recognition — rows + columns of a table image
+### Table recognition, rows + columns of a table image
 
 ```bash
 curl http://localhost:4000/v1/chat/completions \
@@ -206,40 +206,40 @@ curl http://localhost:4000/v1/chat/completions \
 #   ]
 # Cell geometry is the intersection of every Row × every Col bbox. For
 # full HTML (handles spanning cells + header rows) use the upstream
-# Surya Python lib's TableRecPredictor.predict_full() — see the bottom
+# Surya Python lib's TableRecPredictor.predict_full(). See the bottom
 # of this doc for the env wiring.
 ```
 
 ## Practical tips
 
-### Sampling settings — set these every call
+### Sampling settings, set these every call
 
 | Field | Value | Why |
 |---|---|---|
 | `temperature` | `0.0` | Surya is deterministic OCR / layout, not creative. Non-zero temp introduces hallucinated characters. |
 | `top_p` | `1.0` (or unset) | Same reason. Greedy decode is correct here. |
-| `max_tokens` | Task-dependent — see below | Truncation = silent OCR loss. Budget generously. |
+| `max_tokens` | Task-dependent. See below | Truncation = silent OCR loss. Budget generously. |
 
 ### Sizing `max_tokens` per task
 
 | Task | Suggested `max_tokens` | Notes |
 |---|---|---|
-| Block OCR — captcha / single line | 64-128 | Truncation looks like `"AIGATE20"...`. |
-| Block OCR — one paragraph | 256-512 | Roughly 4 chars/token in English HTML. |
-| Block OCR — one column | 1024-2048 | Long blocks. |
+| Block OCR, captcha / single line | 64-128 | Truncation looks like `"AIGATE20"...`. |
+| Block OCR, one paragraph | 256-512 | Roughly 4 chars/token in English HTML. |
+| Block OCR, one column | 1024-2048 | Long blocks. |
 | Full-page OCR | 4096-8192 | A4 page of body prose ≈ 3000 tokens of HTML. |
 | Layout detection | 512-1024 | JSON is compact; one entry per block. |
 | Table recognition | 512-1024 | One entry per Row + one per Col. |
 
-When in doubt, oversize — unused budget is free, truncation is silent corruption. For Recipe B (layout-then-OCR), the layout response includes a `count` field per block — pass `max_tokens = count + 50` on the per-block OCR follow-up.
+When in doubt, oversize, unused budget is free, truncation is silent corruption. For Recipe B (layout-then-OCR), the layout response includes a `count` field per block, pass `max_tokens = count + 50` on the per-block OCR follow-up.
 
-### Image preprocessing (you do this — Surya doesn't)
+### Image preprocessing (you do this, Surya doesn't)
 
 - **Deskew** old / phone-photo scans (a few degrees of tilt drops accuracy noticeably). `opencv-python` `cv2.minAreaRect` + `cv2.warpAffine`, or the `deskew` pip package.
 - **Denoise** speckle on faxes / dot-matrix prints. `cv2.fastNlMeansDenoising` works for most cases.
 - **Binarize** very-low-contrast scans. `cv2.adaptiveThreshold` (Otsu) helps when text is faint against a noisy background.
 - Do NOT upscale to "help" Surya. The model resamples internally and higher input DPI inflates prompt tokens quadratically without quality gain. Keep PDF rasterization at 96 DPI.
-- Photos / natural scenes are off-spec — Surya is trained for documents.
+- Photos / natural scenes are off-spec, Surya is trained for documents.
 
 ### Parsing the responses (defensive)
 
@@ -254,10 +254,10 @@ When in doubt, oversize — unused budget is free, truncation is silent corrupti
 - **Image must be valid base64 + correct MIME.** `data:image/png;base64,...` for PNG, `data:image/jpeg;base64,...` for JPEG. The wrapper auto-detects MIME for `http(s)://` URLs (via Content-Type or file extension); for `data:` URLs you set it.
 - **`http(s)://` URLs must be reachable from inside the docker network**, not just from your laptop. From outside the network, `localhost:4000` works (LiteLLM router); from inside, use `nginx:4000` or the target service's container hostname. The wrapper has the same network view as other in-network services.
 - **URL fetch is hard-capped:** 32 MB body limit, 30 s timeout, follow_redirects on. Anything else returns HTTP 400 / 413 from the wrapper.
-- **Surya only does documents.** Photos / natural scenes / arbitrary screenshots — accuracy degrades. For those, use a general vision model (Anthropic / OpenAI / openrouter routes).
+- **Surya only does documents.** Photos / natural scenes / arbitrary screenshots, accuracy degrades. For those, use a general vision model (Anthropic / OpenAI / openrouter routes).
 - **No streaming for OCR.** llama-server supports it on the wire but Surya's JSON / HTML outputs are post-processed end-to-end client-side, so you gain nothing from `stream: true`. Leave it off.
 
-## Image input — data URLs OR http(s)
+## Image input, data URLs OR http(s)
 
 The wrapper accepts both, and rewrites the request before forwarding to `llama-server` (which only natively accepts `data:` URLs):
 
@@ -275,22 +275,22 @@ The wrapper accepts both, and rewrites the request before forwarding to `llama-s
 
 URL fetching is hard-capped at **32 MB / 30 s** per image, follows redirects, and trusts an explicit `image/*` Content-Type when present (falls back to the URL extension). Anything else (non-`http(s)`, non-`data:`, missing) is passed through untouched so the underlying backend's own error handling kicks in.
 
-## PDF input — server-side handling
+## PDF input, server-side handling
 
 The wrapper accepts PDFs directly via the same `image_url.url` field. When the `surya-ocr-2` model declares `"handler": "surya"` in its `models.{cpu,cuda}.json` entry, the wrapper's Surya handler:
 
-1. Detects PDF input — either a `data:application/pdf;base64,...` URL or an `http(s)://...` URL whose fetched body returns `Content-Type: application/pdf` (or `.pdf` extension fallback).
+1. Detects PDF input, either a `data:application/pdf;base64,...` URL or an `http(s)://...` URL whose fetched body returns `Content-Type: application/pdf` (or `.pdf` extension fallback).
 2. Probes each page's native DPI via `pdfimages -list` (max DPI of any embedded raster image on that page; vector-only pages fall back to 96 DPI).
 3. Rasterizes each page via `pdftoppm -r <chosen_dpi>`.
 4. Detects the Surya prompt mode from the text content (block / page / layout / table-rec).
 5. Loops the chat completion per page with the same prompt, replacing the PDF reference with the rasterized PNG.
 6. Stitches the per-page responses per mode:
-   - **Block OCR** — rejected with HTTP 400 (single-image only; crop client-side first).
-   - **Full-page OCR** — per-page HTML concatenated, each wrapped in `<div data-page="N">...</div>`.
-   - **Layout detection** — per-page JSON arrays merged, every entry gains a `"page": N` field.
-   - **Table recognition** — same as layout.
-   - **Unknown mode** — plaintext concat with `<!-- page N -->` separators.
-7. Returns one final OpenAI-shape chat completion. Extra response fields: `x_surya_pages` (page count), `x_surya_mode` (detected mode), `page_errors` (only present when one or more pages failed — does NOT abort the whole request).
+   - **Block OCR.** Rejected with HTTP 400 (single-image only; crop client-side first).
+   - **Full-page OCR.** Per-page HTML concatenated, each wrapped in `<div data-page="N">...</div>`.
+   - **Layout detection.** Per-page JSON arrays merged, every entry gains a `"page": N` field.
+   - **Table recognition.** Same as layout.
+   - **Unknown mode.** Plaintext concat with `<!-- page N -->` separators.
+7. Returns one final OpenAI-shape chat completion. Extra response fields: `x_surya_pages` (page count), `x_surya_mode` (detected mode), `page_errors` (only present when one or more pages failed, does NOT abort the whole request).
 
 ### `dpi_rescale_to` (per-request OpenAI extension)
 
@@ -298,13 +298,13 @@ Caller controls the rasterization DPI via the top-level body field `dpi_rescale_
 
 | Value | Meaning |
 |---|---|
-| `96` (default) | Cap at 96 DPI. Renders at `min(96, native_dpi)` per page — only downscales, never upscales. |
+| `96` (default) | Cap at 96 DPI. Renders at `min(96, native_dpi)` per page, only downscales, never upscales. |
 | `N > 0` | Cap at N DPI. Renders at `min(N, native_dpi)` per page. |
 | `-1` | Skip rescaling. Render at the page's native DPI (vector-only pages still fall back to 96). |
 
-Hard cap: 600 DPI (safety bound — beyond this the vision encoder produces an impractically large input). Anything else returns HTTP 400.
+Hard cap: 600 DPI (safety bound, beyond this the vision encoder produces an impractically large input). Anything else returns HTTP 400.
 
-### curl recipes — PDF input
+### curl recipes, PDF input
 
 ```bash
 # Single-page PDF as data URL, full-page OCR
@@ -352,7 +352,7 @@ curl http://localhost:4000/v1/chat/completions \
 #    {"label":"Text",         "bbox":"...","count":40,"page":2},
 #    ...]
 
-# High-detail scan — render at native DPI (skip the 96 cap)
+# High-detail scan, render at native DPI (skip the 96 cap)
 curl http://localhost:4000/v1/chat/completions \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
@@ -383,9 +383,9 @@ Pick the server-side path when you don't want pagination logic in your client. P
 
 ### PDF handling is per-model
 
-Server-side PDF orchestration is opt-in via the `"handler": "surya"` field in the model registry — it applies only to `surya-ocr-2`. Other GGUF models (future text-only LLMs, audio-input VLMs, etc.) added to `models.{cpu,cuda}.json` will NOT auto-rasterize PDFs; PDF input on those models is forwarded to llama-server and will fail there. To add a handler for a different document model, drop a new `llamacpp/src/llamacpp_wrap/handlers/<name>.py` implementing the `Handler` protocol from `handlers/base.py` and register it under that name in `handlers/__init__.py`.
+Server-side PDF orchestration is opt-in via the `"handler": "surya"` field in the model registry. It applies only to `surya-ocr-2`. Other GGUF models (future text-only LLMs, audio-input VLMs, etc.) added to `models.{cpu,cuda}.json` will NOT auto-rasterize PDFs; PDF input on those models is forwarded to llama-server and will fail there. To add a handler for a different document model, drop a new `llamacpp/src/llamacpp_wrap/handlers/<name>.py` implementing the `Handler` protocol from `handlers/base.py` and register it under that name in `handlers/__init__.py`.
 
-## Throughput — what to expect
+## Throughput, what to expect
 
 Measured end-to-end through LiteLLM → wrapper → `llama-server` on the actual test fixtures.
 
@@ -398,7 +398,7 @@ Measured end-to-end through LiteLLM → wrapper → `llama-server` on the actual
 | Layout detection | A4 page @ 96 DPI | ~5-10 s |
 | Table recognition | Table-only crop | ~3-6 s |
 
-Suitable for interactive workloads. Idle TTL unload returns VRAM to other CUDA services (ollama / imagies / talkies / vllm) — first request after eviction pays the model-load cost (~5-10 s).
+Suitable for interactive workloads. Idle TTL unload returns VRAM to other CUDA services (ollama / imagies / talkies / vllm), first request after eviction pays the model-load cost (~5-10 s).
 
 ### CPU (4-core container, `--n-gpu-layers 0`)
 
@@ -419,7 +419,7 @@ Suitable for **batch / overnight document processing**, sub-second small-image O
 |---|---|---|
 | Interactive UI ("OCR this page now") | `local-llamacpp-cuda-surya-ocr-2` | A4 page OCR is ~6-12 s on CUDA |
 | Batch / overnight document processing | either, CPU is fine | A4 page OCR is ~2-3 min on a 4-core CPU container |
-| Small images (captchas, signature crops, single-line clips) | either | <30 s on CPU, ~3 s on CUDA — CPU is fine for short queues |
+| Small images (captchas, signature crops, single-line clips) | either | <30 s on CPU, ~3 s on CUDA, CPU is fine for short queues |
 | Real-time A4-page work | CUDA only | CPU is too slow (~minutes per page) |
 
 ## Endpoints (internal API)
@@ -431,7 +431,7 @@ Suitable for **batch / overnight document processing**, sub-second small-image O
 | Embeddings                                | `POST /v1/embeddings`                   | `Bearer $LITELLM_MASTER_KEY`      |
 | Health (in-network)                       | `GET llamacpp{,-cuda}:8000/healthz`     | none                              |
 | Loaded model (in-network)                 | `GET llamacpp{,-cuda}:8000/api/ps`      | none                              |
-| Unload one (in-network — resource_manager)| `DELETE llamacpp{,-cuda}:8000/api/ps/{id}` | none                            |
+| Unload one (in-network, resource_manager)| `DELETE llamacpp{,-cuda}:8000/api/ps/{id}` | none                            |
 | Unload all (in-network)                   | `POST llamacpp{,-cuda}:8000/unload`     | none                              |
 
 ## Configuration
@@ -462,12 +462,12 @@ Models can opt into supervisor-side auto-sizing of `--ctx-size` against probed f
 ]
 ```
 
-At spawn time (every model load — fresh boot, swap from sibling eviction, or post-idle-TTL reload) the supervisor:
+At spawn time (every model load, fresh boot, swap from sibling eviction, or post-idle-TTL reload) the supervisor:
 
 1. Probes free memory via `nvidia-smi --query-gpu=memory.free` on CUDA, or `MemAvailable` from `/proc/meminfo` on CPU.
-2. Subtracts the model's declared weights footprint and a safety margin (CUDA-graph alloc, batch buffers, Mamba-SSM state, mmproj scratch — covers what the per-token formula can't model).
+2. Subtracts the model's declared weights footprint and a safety margin (CUDA-graph alloc, batch buffers, Mamba-SSM state, mmproj scratch, covers what the per-token formula can't model).
 3. Divides the remaining headroom by the per-token KV cache cost.
-4. Caps at the model's trained max context (`max_ctx_size` — going past this wastes memory without quality gain).
+4. Caps at the model's trained max context (`max_ctx_size`, going past this wastes memory without quality gain).
 5. Floors at `LLAMACPP_WRAP_CTX_FLOOR` (default 16384) so a tight memory situation doesn't silently shrink ctx to uselessness.
 6. Rounds down to the nearest multiple of 1024.
 
@@ -488,12 +488,12 @@ All optional. Missing fields fall back to conservative defaults:
 | Field | Default | Description |
 |---|---|---|
 | `max_ctx_size` | 16384 | Model's trained context ceiling. For Surya OCR 2 (`qwen3_5_text` architecture) the model card declares `max_position_embeddings=262144`. |
-| `kv_bytes_per_token` | 16384 (16 KiB) | Per-token KV cache cost. For pure-attention transformers: `2 (K+V) × n_layers × n_kv_heads × head_dim × sizeof(cache_dtype)`. For **hybrid Mamba+attention** models (Surya / Qwen3.5 generation) count only full-attention layers — linear/Mamba blocks have constant state. **Surya math**: 6 full-attn layers (24 / `full_attention_interval=4`) × 2 KV heads × 256 head_dim × 2 (K+V) × 2 B (fp16) = **12288 B/token**. |
+| `kv_bytes_per_token` | 16384 (16 KiB) | Per-token KV cache cost. For pure-attention transformers: `2 (K+V) × n_layers × n_kv_heads × head_dim × sizeof(cache_dtype)`. For **hybrid Mamba+attention** models (Surya / Qwen3.5 generation) count only full-attention layers, linear/Mamba blocks have constant state. **Surya math**: 6 full-attn layers (24 / `full_attention_interval=4`) × 2 KV heads × 256 head_dim × 2 (K+V) × 2 B (fp16) = **12288 B/token**. |
 | `weights_estimate_bytes` | sum of GGUF + mmproj file sizes on disk | Total memory consumed by weights when fully loaded. Used to budget what's left for the KV cache. Padding above on-disk size accounts for CUDA-side alignment + scratch. |
 
 ### Per-deployment overrides (env vars in `.env`, per-variant)
 
-Each setting has separate `LLAMACPP_*` (CPU) and `LLAMACPP_CUDA_*` (CUDA) overrides — the operator-facing names without the `_WRAP_` infix that docker-compose translates to the in-container `LLAMACPP_WRAP_*` form:
+Each setting has separate `LLAMACPP_*` (CPU) and `LLAMACPP_CUDA_*` (CUDA) overrides, the operator-facing names without the `_WRAP_` infix that docker-compose translates to the in-container `LLAMACPP_WRAP_*` form:
 
 | Operator var (in `.env`) | In-container var | Default | Description |
 |---|---|---|---|
@@ -521,13 +521,13 @@ Per-model GGUF + mmproj filenames + `llama-server` extra args are declared in `l
 
 ## Upstream Python lib drop-in
 
-Surya's `surya-ocr` pip package does the full orchestration (image pre-proc, prompt construction per task, multi-call routing — layout → crop → per-block OCR — and output parsing into typed dataclasses). It also runs Surya's small torch text-line-detector locally (not VLM). Point it at our endpoint:
+Surya's `surya-ocr` pip package does the full orchestration (image pre-proc, prompt construction per task, multi-call routing, layout → crop → per-block OCR, and output parsing into typed dataclasses). It also runs Surya's small torch text-line-detector locally (not VLM). Point it at our endpoint:
 
 ```bash
 pip install surya-ocr
 export SURYA_INFERENCE_BACKEND=vllm   # OpenAI-compatible client; works for ours too
 export SURYA_INFERENCE_URL=http://localhost:4000/v1
-# (No SURYA_INFERENCE_MODEL env in the lib — the upstream client hardcodes
+# (No SURYA_INFERENCE_MODEL env in the lib, the upstream client hardcodes
 # the model id. Easiest workaround: register `local-llamacpp-cuda-surya-ocr-2`
 # as a LiteLLM alias of the slug Surya defaults to, or run a tiny rewrite
 # proxy. For most use cases the raw curl examples above are simpler.)

@@ -1,7 +1,7 @@
 # Resource Management (cross-cutting)
 
 
-Local services (Ollama, Imagies, talkies, vllm, llamacpp, audiolla, flickies, predictalot, decidealot) share limited hardware. The platform coordinates them automatically — no manual model management needed.
+Local services (Ollama, Imagies, talkies, vllm, llamacpp, audiolla, flickies, predictalot, decidealot) share limited hardware. Aigate unloads competing models before starting another request on the same hardware.
 
 ### Idle auto-unload
 
@@ -51,23 +51,21 @@ LiteLLM connects to Redis as the `litellm` ACL user, which can only touch the lo
 
 ### Imagies pre-load (image generation only)
 
-Imagies's image handler uses `TryLockModel` — if the requested model isn't already loaded, the FIRST call triggers a ~5-20 s load (depending on model size) while holding the lock. Any concurrent call inside that window returns 503 `another load or generation in progress`. LiteLLM's image-gen path reacts to a 503 by retrying (`num_retries: 3`) and walking the fallback chain. Every retry hits the same lock, every retry 503s, and the entire fallback chain ends with LiteLLM returning HTTP 200 with an EMPTY `data` array (a router-side bug where image-gen fallback exhaustion masquerades as success).
+The first request for an unloaded Imagies model takes about 5 to 20 seconds to load it. Imagies holds the model lock until loading finishes. Any concurrent call inside that window returns 503 `another load or generation in progress`. LiteLLM's image-gen path reacts to a 503 by retrying (`num_retries: 3`) and walking the fallback chain. Every retry hits the same lock, every retry 503s, and the entire fallback chain ends with LiteLLM returning HTTP 200 with an EMPTY `data` array (a router-side bug where image-gen fallback exhaustion masquerades as success).
 
 The resource manager fixes this by issuing the explicit `PUT /v1/generation/engines/sdcpp/model` blocking call inside the pre-call hook, while the hardware lock is still held. By the time LiteLLM dispatches the actual `POST /v1/images/generations`, the backend is fully warm and the call succeeds on attempt 1. No 503 storm, no fallback amplification, no empty-data response.
 
-The pre-load is a no-op (~ms) when the model is already loaded. A failed pre-load (model missing, weights corrupt, GPU OOM) is LOGGED rather than raised — LiteLLM then dispatches the call normally and the caller sees the real backend error rather than an indefinitely-blocked request.
+The pre-load is a no-op (~ms) when the model is already loaded. LiteLLM logs preload failures and still dispatches the request and the caller sees the real backend error rather than an indefinitely-blocked request.
 
 ### Unload mechanisms
 
-Each service has its own unload API:
+Talkies, Audiolla, Flickies, and Imagies accept `POST /v1/unload`. Aigate falls back to the old route when a backend lacks the bulk endpoint. A busy backend returns 409 and keeps its models.
 
 | Service | Unload method |
 | ------- | ------------- |
 | Ollama | `POST /api/generate {"model": "...", "keep_alive": 0}` |
-| Imagies | `DELETE /v1/generation/engines/sdcpp/model` |
-| talkies / vllm-cuda / llamacpp-cuda | `DELETE /api/ps/{model_id}` (per model) or `POST /unload` (kill any loaded) |
-| audiolla | `POST /v1/unload` (bulk evict every loaded engine) |
-| flickies | `GET /v1/engines` + `DELETE /v1/engines/{slug}` (per loaded engine) |
+| Imagies, Talkies, Audiolla, Flickies | `POST /v1/unload` stops resident model workers. |
+| vllm-cuda, llamacpp-cuda | `DELETE /api/ps/{model_id}` unloads one model. |
 | predictalot | `POST /v1/models/unload` (every resident foundation model, plus Torch and CUDA caches). `409` while a forecast runs |
 | decidealot | `POST /v1/models/unload` (the resident Laya, Von, or CLM provider, plus Torch memory). `409` while a decision runs |
 
@@ -83,13 +81,13 @@ Direct Decidealot REST and MCP requests now use the same per-provider admission 
 
 ### Operator-facing unload endpoints
 
-For manual VRAM cleanup — after a bad run, before running a benchmark, or from an oncall runbook — three HTTP endpoints fan out the eviction across every service:
+For manual VRAM cleanup (after a bad run, before running a benchmark, or from an oncall runbook) three HTTP endpoints fan out the eviction across every service:
 
 | Method + path | Effect |
 | ------------- | ------ |
 | `POST /v1/unload/cuda` | Concurrent fan-out to `ollama-cuda`, `imagies-cuda`, `talkies-cuda`, `vllm-cuda`, `llamacpp-cuda`, `audiolla-cuda`, `flickies-cuda`, `predictalot-cuda`, `decidealot-cuda`. |
 | `POST /v1/unload/cpu` | CPU counterpart, same 9 services. |
-| `POST /v1/unload` | Convenience — runs both in sequence. |
+| `POST /v1/unload` | Runs the CUDA and CPU unloads in sequence. |
 
 Response shape:
 ```json

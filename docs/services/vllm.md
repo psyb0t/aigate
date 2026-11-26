@@ -1,11 +1,11 @@
-# vllm / vllm-cuda — local LLM + embeddings (optional, `VLLM=1` / `VLLM_CUDA=1`)
+# vllm / vllm-cuda, local LLM + embeddings (optional, `VLLM=1` / `VLLM_CUDA=1`)
 
 Supervised wrapper around `vllm serve` that holds at most one model in memory at a time. Lazy-loads on first request for a given model_id, idle-unloads after `VLLM_*_MODEL_TTL`, and exposes the same `/api/ps` + `DELETE /api/ps/{model_id}` lifecycle surface as talkies so the LiteLLM resource_manager can swap models in/out of memory under contention.
 
 Both variants share the supervisor (`vllm/src/vllm_wrap/`), built from `vllm/` with `Dockerfile.cpu` (`vllm/vllm-openai-cpu` base) or `Dockerfile.cuda` (`vllm/vllm-openai:v0.21.0` base). Each ships its own model list:
 
-- `vllm/models.cpu.json` — CPU-tuned `vllm_args` (no `--gpu-memory-utilization`, smaller context for Qwen3 to bound KV cache RAM)
-- `vllm/models.cuda.json` — CUDA-tuned `vllm_args` (gpu memory split, larger context)
+- `vllm/models.cpu.json`, CPU-tuned `vllm_args` (no `--gpu-memory-utilization`, smaller context for Qwen3 to bound KV cache RAM)
+- `vllm/models.cuda.json`, CUDA-tuned `vllm_args` (gpu memory split, larger context)
 
 Each entry maps a slug to `{repo, vllm_args, endpoints}`. Endpoints must be a subset of `{"chat", "completions", "embeddings"}`. Both variants share `${DATA_DIR_VLLM}/models/<org>/<repo>/` (populated once by `vllm-pull`) so enabling both does not duplicate downloads.
 
@@ -16,7 +16,7 @@ Each entry maps a slug to `{repo, vllm_args, endpoints}`. Endpoints must be a su
 | Embeddings                                | `POST /v1/embeddings`              | `Bearer $LITELLM_MASTER_KEY`      |
 | Health (internal)                         | `GET vllm-cuda:8000/healthz`       | none                              |
 | Loaded models (internal)                  | `GET vllm-cuda:8000/api/ps`        | none                              |
-| Unload one (internal — resource_manager)  | `DELETE vllm-cuda:8000/api/ps/{id}`| none                              |
+| Unload one (internal, resource_manager)  | `DELETE vllm-cuda:8000/api/ps/{id}`| none                              |
 | Unload all (internal)                     | `POST vllm-cuda:8000/unload`       | none                              |
 
 Default models:
@@ -47,7 +47,7 @@ Every tunable below has a CPU (`VLLM_*`) and CUDA (`VLLM_CUDA_*`) counterpart wi
 | `VLLM_MEM_LIMIT` / `VLLM_CUDA_MEM_LIMIT` | `12g` | Container memory limit |
 | `VLLM_CPUS` / `VLLM_CUDA_CPUS` | `4.0` | Container CPU limit |
 | `VLLM_CPU_KVCACHE_SPACE` | `4` | CPU-only: GB of RAM reserved for the vllm KV cache |
-| `DATA_DIR_VLLM` | `${DATA_DIR}/vllm` | Bind-mount root for the wrapper's `/data` dir. Holds the flat HF-repo layout under `models/<org>/<repo>/<files>` (no blobs/snapshots dedup) — `vllm-pull` populates this via `huggingface-cli download <repo> --local-dir <path>`. Both CPU and CUDA wrappers, and any other service mounting the same dir, share the same files. |
+| `DATA_DIR_VLLM` | `${DATA_DIR}/vllm` | Bind-mount root for the wrapper's `/data` dir. Holds the flat HF-repo layout under `models/<org>/<repo>/<files>` (no blobs/snapshots dedup), `vllm-pull` populates this via `huggingface-cli download <repo> --local-dir <path>`. Both CPU and CUDA wrappers, and any other service mounting the same dir, share the same files. |
 
 ---
 

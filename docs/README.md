@@ -17,24 +17,23 @@ Aigate connects cloud and local models, services, and MCP tools through one Dock
 
 ## By service
 
-Every service has its own page under [Services](services/README.md) — deep reference (endpoints, models, config, internals) **and** curl recipes / usage examples for that service, all in one file. See [`services/README.md`](services/README.md) for the full index, organised by purpose (local inference / cloud gateway / storage / UIs / etc).
+The [service index](services/README.md) groups endpoints, settings, and examples by service.
 
-The big ones at a glance:
-
-- [llamacpp / llamacpp-cuda](services/llamacpp.md): Surya OCR 2 plus Qwen3-8B embeddings for Decidealot CLM
-- [vllm / vllm-cuda](services/vllm.md) — text LLMs + embeddings via `vllm serve`
-- [talkies / talkies-cuda](services/talkies.md) — Whisper / Canary / Parakeet / Nemotron + Kokoro + Qwen3-TTS
-- [audiolla / audiolla-cuda](services/audiolla.md) — audio production REST + MCP (stem sep / mastering / MIR / MIDI / text-to-audio)
-- [flickies / flickies-cuda](services/flickies.md) — video toolkit REST + MCP (lipsync via LatentSync 1.5 + Wav2Lip, GFPGAN face restore, ffmpeg ops)
-- [Imagies](services/imagies.md) — local image generation
-- [LiteLLM](services/litellm.md) — OpenAI-compatible gateway
-- [piston](services/piston.md) — sandboxed multi-language code execution (50+ langs), nsjail isolation, REST + MCP tool any function-calling LLM can call
+| Service | What it does |
+| --- | --- |
+| [llama.cpp](services/llamacpp.md) | Run GGUF models for chat, embeddings, and OCR. |
+| [vLLM](services/vllm.md) | Serve text models and embeddings with `vllm serve`. |
+| [Talkies](services/talkies.md) | Transcribe audio with Whisper, Canary, Parakeet, or Nemotron. Generate speech with Kokoro or Qwen3-TTS. |
+| [Audiolla](services/audiolla.md) | Separate stems, master audio, analyze tracks, and generate music or MIDI through REST and MCP. |
+| [Flickies](services/flickies.md) | Edit video with FFmpeg, sync lips with LatentSync or Wav2Lip, and restore faces with GFPGAN. |
+| [Imagies](services/imagies.md) | Generate images locally. |
+| [LiteLLM](services/litellm.md) | Route requests through an OpenAI-compatible API. |
+| [Piston](services/piston.md) | Run code in an nsjail sandbox through REST or MCP. |
 
 ## By topic
 
-- [MCP OAuth and proxy setup](mcp-oauth.md): browser-facing origin, callbacks, dedicated trusted networks and upgrade steps.
-
-- [Operations](operations.md) for commands, logs, and troubleshooting.
-- [Providers + model aliases](providers.md) — every LLM / embedding / ASR / TTS model registered through LiteLLM, with its slug and provider.
-- [Testing](testing.md) — what the test suite covers per service + how to run it.
-- [Resource management](resource-management.md): cross-cutting LiteLLM resource_manager, single-job-per-hardware Redis locks, competing-group eviction, who unloads whom.
+- [MCP OAuth and proxy setup](mcp-oauth.md) covers public origins, callbacks, trusted networks, and upgrades.
+- [Operations](operations.md) covers commands, logs, and troubleshooting.
+- [Providers and model aliases](providers.md) lists models registered with LiteLLM and their provider names.
+- [Testing](testing.md) explains how to run the test suites and what they cover.
+- [Resource management](resource-management.md) explains Redis locks and which services unload models to free memory.

@@ -2,7 +2,7 @@
 
 Self-hosted meta-search engine at `/searxng/`. Aggregates results from Google, Bing, DuckDuckGo, and Wikipedia. Protected by nginx admin auth (`LITELLM_UI_BASIC_AUTH`).
 
-Also exposed to the MCP `search_web` tool — when `SEARXNG=1`, the MCP tools server gains a `search_web` tool that any function-calling model can invoke.
+Also exposed to the MCP `search_web` tool, when `SEARXNG=1`, the MCP tools server gains a `search_web` tool that any function-calling model can invoke.
 
 | Endpoint  | URL               | Auth               |
 | --------- | ----------------- | ------------------ |
@@ -29,7 +29,7 @@ Settings render from the `searxng_config` entry in the `configs:` block of `dock
 
 ### Web search (SearXNG MCP)
 
-With `SEARXNG=1`, the MCP `search_web` tool is auto-registered. Any function-calling model can search the web — the tool aggregates Google, Bing, DuckDuckGo, and Wikipedia results through the self-hosted SearXNG at `/searxng/`.
+With `SEARXNG=1`, the MCP `search_web` tool is auto-registered. Any function-calling model can search the web, the tool aggregates Google, Bing, DuckDuckGo, and Wikipedia results through the self-hosted SearXNG at `/searxng/`.
 
 ```bash
 # direct MCP tools/call

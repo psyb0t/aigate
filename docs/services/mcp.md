@@ -1,6 +1,6 @@
-# MCP Tools — Media Generation (auto-enabled)
+# MCP Tools, Media Generation (auto-enabled)
 
-Auto-enabled when any image, TTS, or web-search provider is active (HuggingFace, OpenAI, talkies, talkies-cuda, IMAGIES, IMAGIES-cuda, SearXNG). Runs as an internal service — no direct nginx route, accessed only through LiteLLM's aggregated MCP endpoint at `/mcp/`.
+Auto-enabled when any image, TTS, or web-search provider is active (HuggingFace, OpenAI, talkies, talkies-cuda, IMAGIES, IMAGIES-cuda, SearXNG). Runs as an internal service, no direct nginx route, accessed only through LiteLLM's aggregated MCP endpoint at `/mcp/`.
 
 | Endpoint               | URL                | Auth                              |
 | ---------------------- | ------------------ | --------------------------------- |
@@ -9,10 +9,10 @@ Auto-enabled when any image, TTS, or web-search provider is active (HuggingFace,
 
 ### Tools
 
-- `generate_image` — create images from text prompts (FLUX, DALL-E, Stable Diffusion depending on enabled providers)
-- `generate_tts` — generate speech audio from text (Kokoro, Qwen3-TTS, OpenAI TTS depending on enabled providers)
+- `generate_image`, create images from text prompts (FLUX, DALL-E, Stable Diffusion depending on enabled providers)
+- `generate_tts`, generate speech audio from text (Kokoro, Qwen3-TTS, OpenAI TTS depending on enabled providers)
 
-Both tools return structured JSON with persistent HybridS3 URLs — no base64 blobs sent to the LLM.
+Both tools return structured JSON with persistent HybridS3 URLs, no base64 blobs sent to the LLM.
 
 See [mcp-tools.md](../mcp-tools.md#mcp_tools-auto-enabled-with-imagettssearch-providers) for full parameter reference.
 
@@ -20,7 +20,7 @@ See [mcp-tools.md](../mcp-tools.md#mcp_tools-auto-enabled-with-imagettssearch-pr
 
 | Variable               | Default  | Description                          |
 | ---------------------- | -------- | ------------------------------------ |
-| `MCP_TOOLS_AUTH_TOKEN`  | —       | Bearer token for MCP auth (required) |
+| `MCP_TOOLS_AUTH_TOKEN`  | Unset | Bearer token for MCP auth (required) |
 | `MCP_MEM_LIMIT`        | `256m`   | Container memory limit               |
 | `MCP_MEMSWAP_LIMIT`    | `512m`   | Container memory + swap limit        |
 | `MCP_CPUS`             | `0.5`    | CPU limit                            |

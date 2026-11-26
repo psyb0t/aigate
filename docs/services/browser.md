@@ -19,7 +19,7 @@ The API also supports `set_color_scheme`, browser recording and `eval` with `wor
 
 ### Cluster configuration
 
-- 5 browser replicas by default — set `STEALTHY_AUTO_BROWSE_NUM_REPLICAS` to change
+- 5 browser replicas by default. Set `STEALTHY_AUTO_BROWSE_NUM_REPLICAS` to change
 - Each replica defaults to 1 GiB RAM and 2 GiB total RAM plus swap, configured with `SAB_MEM_LIMIT` and `SAB_MEMSWAP_LIMIT`. A 256 MiB RAM cap can stall browser startup and leave the proxy returning 503.
 - HAProxy routes requests to replicas and enforces session stickiness:
   - MCP requests: pinned by `Mcp-Session-Id` header
@@ -36,7 +36,7 @@ The API also supports `set_color_scheme`, browser recording and `eval` with `wor
 
 Atomic actions: `goto`, `get_text`, `get_html`, `get_interactive_elements`, `screenshot`, `system_click`, `system_type`, `send_key`, `click`, `fill`, `scroll`, `mouse_move`, `wait_for_element`, `wait_for_text`, `eval_js`, `browser_action`.
 
-`run_script` composes multiple actions into a single request — executes them sequentially on the same replica in a single HTTP round-trip:
+`run_script` composes multiple actions into a single request, executes them sequentially on the same replica in a single HTTP round-trip:
 
 ```json
 {
@@ -91,7 +91,7 @@ curl -X POST http://localhost:4000/stealthy-auto-browse/ \
   -H "Content-Type: application/json" \
   -d '{"action": "system_type", "text": "hello world"}'
 
-# screenshot — returns raw PNG (1920x1080 by default, always resize)
+# screenshot, returns raw PNG (1920x1080 by default, always resize)
 curl -H "Authorization: Bearer $STEALTHY_AUTO_BROWSE_AUTH_TOKEN" \
   "http://localhost:4000/stealthy-auto-browse/screenshot/browser?whLargest=512" -o screenshot.png
 curl -H "Authorization: Bearer $STEALTHY_AUTO_BROWSE_AUTH_TOKEN" \
@@ -116,7 +116,7 @@ curl -X POST http://localhost:4000/stealthy-auto-browse/ \
 
 Browser sessions are sticky via the `INSTANCEID` cookie. Use a persistent HTTP client to keep your session on the same replica across requests.
 
-### Python — search, screenshot, upload, summarize
+### Python, search, screenshot, upload, summarize
 
 ```python
 import requests
