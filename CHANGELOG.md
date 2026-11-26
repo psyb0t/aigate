@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## [v13.0.0] (2026-11-26)
+
+### Changed
+
+- Run local image generation on Imagies for CPU and NVIDIA. Keep the existing LiteLLM model IDs and the `POST /v1/images/generations` route. New installs store weights under `.data/imagies`.
+- Add README navigation, sponsor links and Imagies to the architecture diagram.
+
+### Upgrade
+
+- Reuse existing weights by setting `DATA_DIR_IMAGIES` to the old directory or copying it to the new default. An existing `DATA_DIR_SDCPP` setting still works.
+- Pull the Imagies services with `docker compose --profile sdcpp pull sdcpp sdcpp-pull` for CPU or `docker compose --profile sdcpp-cuda pull sdcpp-cuda sdcpp-cuda-pull` for NVIDIA. Start the enabled profiles with the usual `make run-bg`.
+- For custom CUDA builds, set `CUDA_ARCHITECTURES` when building Imagies. Set `IMAGIES_GENERATION_CUDA_IMAGE` to the resulting image tag in Aigate.
+
 ## [v12.0.2] (2026-11-26)
 
 ### Changed

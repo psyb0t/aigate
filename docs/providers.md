@@ -340,7 +340,7 @@ CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). Adds Parakeet TDT, Can
 
 ## sd.cpp CPU (local — `SDCPP=1`)
 
-Local CPU image generation via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with model hot-swap, idle auto-unload, OpenAI-compatible `/v1/images/generations`. Models cached in `.data/sdcpp/models/`.
+Local CPU image generation in [Imagies](https://github.com/psyb0t/docker-imagies) via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with model hot-swap, idle auto-unload, OpenAI-compatible `/v1/images/generations`. Models cached in `.data/sdcpp/`.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |

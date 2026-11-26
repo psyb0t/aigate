@@ -8,6 +8,24 @@ A self-hosted AI platform. One `docker-compose up`.
 
 [Documentation](https://psyb0t.github.io/aigate/)
 
+## Contents
+
+- [Setup](#setup)
+- [Architecture](#architecture)
+- [Services](#services)
+- [Security and exposure](#security-and-exposure)
+- [MCP tools](#mcp-tools)
+- [Providers and models](#providers-and-models)
+- [Usage](#usage)
+- [Services reference](#services-reference)
+- [Agent integrations](#agent-integrations)
+- [Makefile](#makefile)
+- [Testing](#testing)
+- [Logs and debugging](#logs-and-debugging)
+- [Troubleshooting](#troubleshooting)
+- [Sponsor](#sponsor)
+- [License](#license)
+
 Everything an AI-powered workflow needs, inference, tool use, browser automation, image generation, speech synthesis, transcription, object storage, agentic code execution, web search, an email gateway, a Telegram client, time-series forecasting, typed decisions, an async job queue, and a web UI, behind a single OpenAI-compatible endpoint at `http://localhost:4000`. Point any existing client at it and it works.
 
 ### Models and routing
@@ -22,7 +40,7 @@ MCP tools across multiple servers. Any model with function calling can invoke th
 - **Two agentic coding agents** — full shell access, persistent workspaces, file I/O, tool use. Claude Code (your subscription or API key) and pi-coding-agent pointed at z.ai for GLM models. Both expose REST API, OpenAI-compatible endpoint, and MCP server.
 - **Sandboxed code execution** — piston at `/piston/`. Multi-language code execution in nsjail-isolated sandboxes (own user namespace, chroot, seccomp, cgroups, no network). Default install: Python + Node. Add Bash / Deno / Go / Rust / TypeScript / 40+ other languages via `PISTON_LANGUAGES` + rebuild. REST API + `execute_code` MCP tool any function-calling LLM can call to compute deterministic results (hashes, parses, transforms) instead of guessing.
 - **Object storage** — S3-compatible, public-read uploads, presigned URLs, auto-expiry. Plain HTTP and boto3.
-- **Image generation** — FLUX, DALL-E, Stable Diffusion (cloud + local CPU/CUDA via stable-diffusion.cpp) via MCP tools that return persistent URLs, not base64 blobs. Local CPU: sd-turbo, sdxl-turbo. Local CUDA adds: sdxl-lightning, flux-schnell, juggernaut-xi.
+- **Image generation.** Use hosted FLUX, DALL-E and Stable Diffusion or run Stable Diffusion locally on CPU or NVIDIA with Imagies. The MCP image tool returns a link to the saved image.
 - **Text-to-speech** — Kokoro (CPU + CUDA-ONNX, English+Chinese, voice presets), Qwen3-TTS (CUDA, voice cloning + voice-design + emotion control via the `instructions` field), OpenAI TTS.
 - **Transcription** — Whisper (cloud + local CPU/CUDA), Parakeet (~3400× real-time on CPU).
 - **Web search** — SearXNG self-hosted meta-search (Google, Bing, DuckDuckGo, Wikipedia) via MCP `search_web` tool.
@@ -91,8 +109,8 @@ nginx :4000                                          ┌────────
                                   ├─ Ollama CUDA        (local, NVIDIA, OLLAMA_CUDA=1)
                                   ├─ Talkies CPU        (local, unified ASR + Kokoro TTS, TALKIES=1)
                                   ├─ Talkies CUDA       (local, NVIDIA, full ASR + Kokoro + Qwen3-TTS voice cloning, TALKIES_CUDA=1)
-                                  ├─ sd.cpp CPU         (local, image gen, SDCPP=1)
-                                  ├─ sd.cpp CUDA        (local, image gen, SDCPP_CUDA=1)
+                                  ├─ Imagies CPU        (local, image gen, SDCPP=1)
+                                  ├─ Imagies CUDA       (local, image gen, SDCPP_CUDA=1)
                                   ├─ vLLM CPU           (local, text LLM + embeddings, VLLM=1)
                                   ├─ vLLM CUDA          (local, NVIDIA, text LLM + embeddings, VLLM_CUDA=1)
                                   ├─ llama.cpp CPU      (local, GGUF + vision-VLM incl. Surya OCR 2, LLAMACPP=1)
@@ -137,7 +155,7 @@ Mailbox also uses the `mailbox-state` named volume for its SQLite audit log, sen
 | `.data/ollama/`                              | ollama, ollama-cuda          | Downloaded model weights (shared — CPU and CUDA instances read the same blobs)             |
 | `.data/talkies/`                             | talkies, talkies-cuda        | HuggingFace cache for all talkies models (Whisper × 3, Parakeet, Canary × 3, Kokoro). Shared between CPU and CUDA; CPU image loads a subset, CUDA loads the full set. |
 | `.data/talkies-voices/`                      | talkies-cuda                 | User-supplied Qwen3-TTS reference voices — drop `<name>.wav` (10-30s clean speech) and use as `voice=<name>` on `/v1/audio/speech` (nested paths supported) |
-| `.data/sdcpp/models/`                        | sdcpp, sdcpp-cuda            | Downloaded stable-diffusion model weights (shared between CPU and CUDA)                    |
+| `.data/imagies/`                        | sdcpp, sdcpp-cuda            | Downloaded stable-diffusion model weights (shared between CPU and CUDA)                    |
 | `.data/librechat/`                           | librechat, librechat-mongodb | Conversation data (MongoDB), file uploads                                                  |
 | `.data/cloudflared/`                         | cloudflared                  | Tunnel config and credentials (if using named tunnel)                                      |
 | `.data/tailscale/`                           | tailscale                    | Tailscale node state (machine key, DERP info) — auto-created on first run                  |
@@ -166,8 +184,8 @@ Mailbox also uses the `mailbox-state` named volume for its SQLite audit log, sen
 | **Ollama CUDA** _(optional, `OLLAMA_CUDA=1`)_ | Local NVIDIA GPU inference. Runs the CPU model set except Dolphin Phi, plus qwen3:8b, qwen3:30b-a3b (MoE generalist), qwen2.5vl:7b (vision-language), gemma4:e4b, qwen2.5-coder:7b, deepseek-coder-v2:16b, llama3.1:8b, qwen3-abliterated:16b, gemma4-abliterated:e4b (uncensored vision), deepseek-r1:8b, deepseek-r1:14b (R1-Distill-Qwen-14B), and phi4-reasoning:plus (math/reasoning specialist). Flash attention and a quantized KV cache are enabled. Shares model storage with CPU Ollama without duplicate downloads. Requires `nvidia-container-toolkit`. |
 | **[talkies](https://github.com/psyb0t/docker-talkies)** _(optional, `TALKIES=1`)_                              | Unified OpenAI-compatible speech service via `psyb0t/talkies:v0.17.0`. One container, both endpoints: `/v1/audio/transcriptions` and `/v1/audio/speech`. CPU image ships **13 models** — `whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` (NVIDIA Nemotron-3.5-ASR-Streaming via parakeet.cpp, 40+ locales, per-word timestamps), four English Sherpa-ONNX Zipformer variants (`sherpa-zipformer-en-left-64`, `-left-128`, and their `int8` quantized counterparts) `vosk-small-en-us-0.15`, and two phoneme recognizers (`wav2vec2-xlsr-53-espeak`, `zipa-ipa`) that return IPA phones instead of words for ASR, plus `kokoro-82m` (PyTorch) and `kokoro-82m-nvidia` (ONNXRuntime, same voices, no PyTorch on the hot path) for TTS. Stereo channel-split diarization (`diarization=true`), VAD-chunked long audio, idle-unload TTL. Raw Talkies API and live-ASR WebSockets are available at `/talkies/` with the Aigate bearer token. Weights cached in `.data/talkies/`. |
 | **[talkies CUDA](https://github.com/psyb0t/docker-talkies)** _(optional, `TALKIES_CUDA=1`)_                    | CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). **22 models** — adds `parakeet-tdt-0.6b-v3`, `canary-1b-flash` (EN/DE/FR/ES + EN↔X translation), `canary-qwen-2.5b` (hybrid SALM), and the full Qwen3-TTS line on top of the CPU set (the Sherpa variants run on the GPU here via an upstream Sherpa CUDA wheel rather than falling back to CPU): `qwen3-tts-0.6b` (Base 0.6B), `qwen3-tts-1.7b` (Base 1.7B), `qwen3-tts-0.6b-custom` / `qwen3-tts-1.7b-custom` (CustomVoice — 9 preset speakers, 1.7B also takes emotion via `instructions`), `qwen3-tts-1.7b-design` (VoiceDesign — NL voice description via `instructions`), plus `chatterbox-turbo` (expressive English TTS — emotion and non-verbal sounds written inline in the text as bracketed tags like `[sigh]` / `[chuckle]`, and transcript-free voice cloning from a reference clip longer than 5 seconds; output carries a neural watermark by default, disable it with `TALKIES_CHATTERBOX_WATERMARK=false`). Raw PCM streaming and the full native API are available at `/talkies-cuda/` only when this profile is enabled; otherwise nginx returns `404`. Drop reference `.wav` files into `${DATA_DIR_TALKIES}/custom-voices/` for Base-mode voice cloning. Kokoro TTS still runs on CPU even inside the CUDA image (fast enough that it doesn't need a GPU). Shares `.data/talkies/`. Requires `nvidia-container-toolkit`. |
-| **sd.cpp CPU** _(optional, `SDCPP=1`)_                                                                         | Local CPU image generation via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with OpenAI-compatible `/v1/images/generations` endpoint, model hot-swap, idle timeout auto-unload. Models: sd-turbo, sdxl-turbo. Models cached in `.data/sdcpp/models/`.                                                                                   |
-| **sd.cpp CUDA** _(optional, `SDCPP_CUDA=1`)_                                                                   | CUDA-accelerated image generation via stable-diffusion.cpp. Same wrapper as CPU with CUDA backend. Models: sd-turbo, sdxl-turbo, sdxl-lightning, flux-schnell, juggernaut-xi. Non-blocking — rejects concurrent requests with 503 instead of queuing (resource manager handles scheduling). Requires `nvidia-container-toolkit`.                                              |
+| **[Imagies CPU](https://psyb0t.github.io/aigate/services/sdcpp/)** (`SDCPP=1`) | Local SD Turbo and SDXL Turbo over LiteLLM. |
+| **[Imagies CUDA](https://psyb0t.github.io/aigate/services/sdcpp/)** (`SDCPP_CUDA=1`) | Adds SDXL Lightning, FLUX Schnell and Juggernaut XI. Requires the NVIDIA Container Toolkit. |
 | **vllm CPU** _(optional, `VLLM=1`)_                                                                            | Supervised wrapper around `vllm serve` on top of `vllm/vllm-openai-cpu`. Same surface as the CUDA variant — OpenAI-compatible `/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, idle-unload after `VLLM_MODEL_TTL`. Ships Nomic Embed v2 + Qwen3-0.6B; edit `vllm/models.cpu.json` to add more. Slower than llama.cpp (what ollama uses) for small models — included mostly for symmetry with the CUDA variant. Participates in the LiteLLM resource_manager `cpu-vllm` group. |
 | **vllm CUDA** _(optional, `VLLM_CUDA=1`)_                                                                      | Supervised wrapper around `vllm serve` (FastAPI on top of `vllm/vllm-openai`). Holds at most one model in VRAM; lazy-loads on first request, idle-unloads after `VLLM_CUDA_MODEL_TTL` (default 10m). OpenAI-compatible `/v1/chat/completions`, `/v1/completions`, and `/v1/embeddings`. Ships Nomic Embed v2 (MoE 305M, embeddings) and Qwen3-0.6B (chat). `vllm-pull` downloads weights via `huggingface-cli download --local-dir` into a flat HF-repo layout (`models/<org>/<repo>/<files>`) shared with the CPU variant and any other service mounting the same dir. Edit `vllm/models.cuda.json` to add more. Participates in the LiteLLM resource_manager so it evicts (and gets evicted by) ollama-cuda / sdcpp-cuda / talkies-cuda under VRAM contention. Requires `nvidia-container-toolkit`. |
 | **llamacpp CPU** _(optional, `LLAMACPP=1`)_                                                                    | Supervised wrapper around `llama-server` from llama.cpp on top of `ghcr.io/ggml-org/llama.cpp:server`. Same lifecycle surface as vllm-wrap (`/v1/chat/completions` proxy, `/api/ps`, `DELETE /api/ps/{model_id}`, idle-unload, `POST /unload`) but serves GGUF weights and supports **vision VLMs via mmproj**. Ships **Surya OCR 2** (`datalab-to/surya-ocr-2-gguf`, ~650M Qwen3-VL-style document model) for OCR, layout detection, and table recognition. Edit `llamacpp/models.cpu.json` to add more GGUFs. The wrapper fetches `http(s)://` URLs in `image_url.url` and rewrites them to data URLs because `llama-server` accepts data URLs. The CPU pull sidecar downloads only the checksum-pinned CPU registry. Participates in the LiteLLM resource manager `cpu-llamacpp` group. Small images take about 24 seconds. An A4 page at 96 DPI takes two to three minutes. Use CUDA for interactive A4 work. |
@@ -334,7 +352,7 @@ Adds the heavier ASR models that need a GPU to be useful. Kokoro TTS still runs 
 | `local-sdcpp-cuda-flux-schnell`   | FLUX Schnell — best quality, largest (~7GB VRAM)            |
 | `local-sdcpp-cuda-juggernaut-xi`  | Juggernaut XI — photorealistic SDXL fine-tune (~5GB VRAM)   |
 
-Models auto-download on first use and cache in `.data/sdcpp/models/`.
+Imagies downloads missing weights at startup and keeps them in `.data/imagies/`.
 
 ### Local text LLM + embeddings (vllm, CPU — `VLLM=1`)
 
@@ -365,11 +383,11 @@ Local services share limited hardware — a single GPU can't run an LLM, an imag
 
 **Hardware locks**: a LiteLLM callback (`resource_manager.py`) runs one CUDA job at a time across its local groups and Predictalot MCP calls, and the same on CPU. Aigate's Decidealot launcher shares that Redis lock for Laya and Von through REST, MCP, and batch items. Before CUDA inference it unloads Aigate's local llama.cpp encoder. CLM takes no outer lock because its nested LiteLLM embeddings request owns admission. Remote encoder lifecycles remain the remote service's responsibility. A crashed worker's lock expires after `RESOURCE_LOCK_TTL_SECONDS`. If Redis is down, these local requests fail instead of running unlocked. The thin launcher inherits Decidealot's image without reinstalling Torch or CUDA. Build it with `make build-decidealot`; run focused regression tests with `make test-decidealot-coordination`.
 
-**Competing-group unload**: before each LiteLLM-routed local request, other groups on the same hardware are asked to free resources. Ollama uses `keep_alive: 0`, sd.cpp uses `/sdcpp/v1/unload`, talkies / vllm-cuda / llamacpp-cuda use `DELETE /api/ps/{model}`, audiolla uses `POST /v1/unload`, flickies uses `DELETE /v1/engines/{slug}`, and predictalot / decidealot use `POST /v1/models/unload`. Busy services can reject eviction. Predictalot MCP inference also requests competing-group eviction. Decidealot's launcher specifically evicts the local llama.cpp encoder before CUDA Laya or Von; it does not evict every other resident GPU service. Direct audiolla, flickies, and predictalot HTTP requests still bypass this admission path. See [resource management](docs/resource-management.md) for the exact boundaries.
+**Competing-group unload**: before each LiteLLM-routed local request, other groups on the same hardware are asked to free resources. Ollama uses `keep_alive: 0`, Imagies uses `DELETE /v1/generation/engines/sdcpp/model`, talkies / vllm-cuda / llamacpp-cuda use `DELETE /api/ps/{model}`, audiolla uses `POST /v1/unload`, flickies uses `DELETE /v1/engines/{slug}`, and predictalot / decidealot use `POST /v1/models/unload`. Busy services can reject eviction. Predictalot MCP inference also requests competing-group eviction. Decidealot's launcher specifically evicts the local llama.cpp encoder before CUDA Laya or Von; it does not evict every other resident GPU service. Direct audiolla, flickies, and predictalot HTTP requests still bypass this admission path. See [resource management](docs/resource-management.md) for the exact boundaries.
 
 **Operator-facing unload** — `POST /v1/unload/cuda` and `POST /v1/unload/cpu` (and `POST /v1/unload` for both classes) fan out the eviction across every service on the given hardware class, predictalot and decidealot included, for manual VRAM cleanup outside the LiteLLM path. Same bearer as the rest of aigate. See `docs/resource-management.md` for response shape.
 
-**sd.cpp pre-load (image generation only).** sd.cpp returns 503 `another load or generation in progress` while a model is mid-load (~5-20s for typical SDXL weights). LiteLLM's image-gen path retries internally + walks the fallback chain on 5xx, every retry hits the same lock, every retry 503s, and the whole chain ends with HTTP 200 + EMPTY `data` (a router-side bug: image-gen fallback exhaustion looks like success). The resource manager pre-empts this by issuing an explicit `POST /sdcpp/v1/load?model=<key>` while it still holds the CUDA or CPU hardware lock, blocking until the backend is fully warm. By the time LiteLLM dispatches the actual `/v1/images/generations` call, attempt 1 succeeds. No 503 storm, no fallback amplification, no empty-data response. No-op when the model is already loaded.
+**sd.cpp pre-load (image generation only).** sd.cpp returns 503 `another load or generation in progress` while a model is mid-load (~5-20s for typical SDXL weights). LiteLLM's image-gen path retries internally + walks the fallback chain on 5xx, every retry hits the same lock, every retry 503s, and the whole chain ends with HTTP 200 + EMPTY `data` (a router-side bug: image-gen fallback exhaustion looks like success). The resource manager pre-empts this by issuing an explicit `PUT /v1/generation/engines/sdcpp/model` with the full model ID while it still holds the CUDA or CPU hardware lock, blocking until the backend is fully warm. By the time LiteLLM dispatches the actual `/v1/images/generations` call, attempt 1 succeeds. No 503 storm, no fallback amplification, no empty-data response. No-op when the model is already loaded.
 
 **Auto-load on demand** — models load automatically when needed. Send a request to any model and its service loads it on the fly. No pre-loading, no manual model management. The sd.cpp wrapper accepts `/v1/images/generations` requests even when no model is loaded — it starts the sd-server subprocess with the right model automatically.
 
@@ -751,6 +769,10 @@ Ollama and talkies log to stdout by default — visible in `docker compose logs`
 **Telethon "unauthorized" / no profile returned**, Telethon needs all three of `TELETHON_API_ID`, `TELETHON_API_HASH`, `TELETHON_SESSION` set in `.env`. Generate the string session once via `docker run -it --rm -e TELETHON_API_ID=... -e TELETHON_API_HASH=... psyb0t/telethon-plus:latest login`, see [Telethon setup](docs/services/telethon.md). Without a session, the container starts but the API returns auth errors.
 
 **Tests failing** — make sure the stack is running (`make run-bg`) and healthy (`docker compose ps`). Tests require the services they're testing to be enabled — `OLLAMA_CUDA=1` for Ollama CUDA tests, `SDCPP_CUDA=1` for sd.cpp CUDA tests, `PREDICTALOT=1` / `PREDICTALOT_CUDA=1` for forecasting tests, `DECIDEALOT=1` / `DECIDEALOT_CUDA=1` for decision tests, `MAILBOX=1` for mailbox tests, `TELETHON=1` for Telegram tests. The mailbox e2e send→recv→delete is additionally gated on `MAILBOX_TEST_MAILBOX_NAME` + `MAILBOX_TEST_ADDRESS` so it only fires when you've wired a real test mailbox. Run `bash test.sh --help` to see which tests are available and their requirements.
+
+## Sponsor
+
+[Sponsor on GitHub](https://github.com/sponsors/psyb0t) or [buy me a coffee](https://www.buymeacoffee.com/psyb0t).
 
 ## License
 

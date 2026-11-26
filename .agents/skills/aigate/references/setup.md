@@ -87,6 +87,8 @@ Model names encode the route, e.g. `groq-gpt-oss-120b`, `local-ollama-cpu-llama3
 
 LiteLLM's resource manager serializes local jobs per hardware class and asks competing services to unload. Aigate's Decidealot launcher shares that Redis lock for Laya and Von, including direct REST, MCP, and batch items. Before CUDA inference it unloads Aigate's local llama.cpp encoder. CLM takes no outer lock because its nested LiteLLM embeddings call owns admission. Remote embeddings remain the remote service's responsibility. This launcher does not evict every other resident GPU service. Direct audiolla, flickies, and predictalot HTTP requests still bypass LiteLLM admission. `POST /v1/unload/{cuda,cpu}` requests manual cleanup across that hardware class. See [resource management](../../../../docs/resource-management.md).
 
+Local image generation runs in Imagies. Set `SDCPP=1` for CPU or `SDCPP_CUDA=1` for NVIDIA. The profiles keep the same model IDs and reuse the weights in `DATA_DIR_IMAGIES` when set. The default is `.data/imagies`. Existing `DATA_DIR_SDCPP` values still work. Use `IMAGIES_GENERATION_CPU_IMAGE` or `IMAGIES_GENERATION_CUDA_IMAGE` to point Aigate at a prebuilt or pinned Imagies image.
+
 ## Data / persistence
 
 All persistent state lives under `.data/` (bind mounts), overridable via `DATA_DIR` or per-service `DATA_DIR_*`. Contents are gitignored; the directory tree itself is tracked via `.gitkeep`.

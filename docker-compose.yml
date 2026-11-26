@@ -1158,14 +1158,19 @@ services:
       - aigate-internal
       - aigate-public
 
-  # ── sd.cpp (local image generation — FLUX.1-schnell) ────────────────────────
+  # ── Imagies (local image generation through stable-diffusion.cpp) ────────────────────────
 
   sdcpp:
     logging: *docker-logging
     profiles: ["sdcpp"]
-    build:
-      context: ./sdcpp
-      dockerfile: Dockerfile
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
       sdcpp-pull:
@@ -1182,9 +1187,9 @@ services:
       VERBOSE: ${SDCPP_VERBOSE:-false}
       LOG_LEVEL: ${SDCPP_LOG_LEVEL:-info}
     volumes:
-      - ${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/sdcpp}:/models:ro
+      - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation:ro
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/7234'"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:7234/healthz', timeout=3).close()"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -1197,14 +1202,17 @@ services:
   sdcpp-cuda:
     logging: *docker-logging
     profiles: ["sdcpp-cuda"]
-    build:
-      context: ./sdcpp
-      dockerfile: Dockerfile.cuda
-      args:
-        CUDA_ARCHITECTURES: ${SDCPP_CUDA_ARCHITECTURES:-all-major}
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
-      sdcpp-pull:
+      sdcpp-cuda-pull:
         condition: service_completed_successfully
     mem_limit: ${SDCPP_CUDA_MEM_LIMIT:-12g}
     memswap_limit: ${SDCPP_CUDA_MEMSWAP_LIMIT:-24g}
@@ -1218,7 +1226,7 @@ services:
       VERBOSE: ${SDCPP_CUDA_VERBOSE:-false}
       LOG_LEVEL: ${SDCPP_CUDA_LOG_LEVEL:-info}
     volumes:
-      - ${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/sdcpp}:/models:ro
+      - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation:ro
     deploy:
       resources:
         reservations:
@@ -1227,7 +1235,7 @@ services:
               count: all
               capabilities: [gpu]
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/7234'"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:7234/healthz', timeout=3).close()"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -1237,58 +1245,38 @@ services:
     networks:
       - aigate-internal
 
+
   sdcpp-pull:
-    logging: *docker-logging
-    profiles: ["sdcpp", "sdcpp-cuda"]
-    image: alpine:3.21
-    restart: "no"
-    mem_limit: ${SDCPP_PULL_MEM_LIMIT:-1g}
-    memswap_limit: ${SDCPP_PULL_MEMSWAP_LIMIT:-2g}
-    cpus: ${SDCPP_PULL_CPUS:-2.0}
+    <<: &imagies-weight-pull
+      logging: *docker-logging
+      restart: "no"
+      user: "0:0"
+      init: true
+      read_only: true
+      tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+      cap_drop: [ALL]
+      security_opt:
+        - no-new-privileges:true
+      mem_limit: ${SDCPP_PULL_MEM_LIMIT:-1g}
+      memswap_limit: ${SDCPP_PULL_MEMSWAP_LIMIT:-2g}
+      cpus: ${SDCPP_PULL_CPUS:-2.0}
+      pids_limit: 128
+      entrypoint: ["python", "-m", "imagies.models"]
+      volumes:
+        - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation
+      networks:
+        - aigate-public
+    profiles: ["sdcpp"]
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    command: ["generation-cpu"]
+
+  sdcpp-cuda-pull:
+    <<: *imagies-weight-pull
+    profiles: ["sdcpp-cuda"]
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    command: ["generation-cuda"]
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -eu
-        apk add -q --no-cache aria2
-        dl() {
-          dest="/models/$$2"
-          if [ -f "$$dest" ]; then echo "exists: $$dest"; return 0; fi
-          echo "downloading: $$2 from $$1"
-          if [ -n "$${HF_TOKEN:-}" ]; then
-            aria2c -x 8 -s 8 --file-allocation=none --summary-interval=10 \
-              --header="Authorization: Bearer $$HF_TOKEN" \
-              -d /models -o "$$2.tmp" "$$1"
-          else
-            aria2c -x 8 -s 8 --file-allocation=none --summary-interval=10 \
-              -d /models -o "$$2.tmp" "$$1"
-          fi
-          mv "/models/$$2.tmp" "$$dest"
-        }
-        # FLUX schnell (diffusion model + components)
-        dl "https://huggingface.co/leejet/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-q4_0.gguf" "flux1-schnell-Q4_0.gguf"
-        dl "https://huggingface.co/black-forest-labs/FLUX.1-schnell/resolve/main/ae.safetensors" "ae.safetensors"
-        dl "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors" "clip_l.safetensors"
-        dl "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors" "t5xxl_fp16.safetensors"
-        # SDXL Lightning 4-step
-        dl "https://huggingface.co/mzwing/SDXL-Lightning-GGUF/resolve/main/sdxl_lightning_4step.q8_0.gguf" "sdxl_lightning_4step.q8_0.gguf"
-        # SDXL Turbo
-        dl "https://huggingface.co/OlegSkutte/sdxl-turbo-GGUF/resolve/main/sd_xl_turbo_1.0.q8_0.gguf" "sd_xl_turbo_1.0.q8_0.gguf"
-        # SD Turbo
-        dl "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf" "sd_turbo-f16-q8_0.gguf"
-        # Juggernaut XI — single-file checkpoint. Split loading (separate
-        # --diffusion-model/--clip_l/--clip_g/--vae) can never work for SDXL:
-        # sd.cpp picks the clip_g tensor prefix from a version probe that runs
-        # before the text encoders are loaded, so `cond_stage_model.1` is never
-        # emitted and SDXL detection always fails. Gated repo — needs HF_TOKEN.
-        dl "https://huggingface.co/RunDiffusion/Juggernaut-XI-v11/resolve/main/Juggernaut-XI-byRunDiffusion.safetensors" "Juggernaut-XI-byRunDiffusion.safetensors"
-        echo "all models ready"
-    volumes:
-      - ${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/sdcpp}:/models
-    networks:
-      - aigate-public
 
   # ── vllm + vllm-cuda (LLM + embedding wrapper, CPU or NVIDIA GPU) ─────────
   #
@@ -1970,6 +1958,11 @@ configs:
           absolute_redirect off;
 
           client_max_body_size ${NGINX_MAX_BODY_SIZE:-50m};
+
+          # Temporarily block inference probes. Liveliness remains available.
+          location ~ ^/health/?$ {
+              return 403;
+          }
 
           # litellm admin UI + login, optional basic auth
           location /ui {
