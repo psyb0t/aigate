@@ -6,6 +6,8 @@
 
 A self-hosted AI platform. One `docker-compose up`.
 
+[Documentation](https://psyb0t.github.io/aigate/)
+
 Everything an AI-powered workflow needs, inference, tool use, browser automation, image generation, speech synthesis, transcription, object storage, agentic code execution, web search, an email gateway, a Telegram client, time-series forecasting, typed decisions, an async job queue, and a web UI, behind a single OpenAI-compatible endpoint at `http://localhost:4000`. Point any existing client at it and it works.
 
 ### Models and routing
@@ -642,7 +644,7 @@ Configurable via `.env`:
 
 All endpoints, auth requirements, request/response formats, and config options.
 
-→ [Services index](docs/services/README.md)
+→ [Services index](https://psyb0t.github.io/aigate/services/)
 
 ## Agent integrations
 

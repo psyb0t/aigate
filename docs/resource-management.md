@@ -41,7 +41,7 @@ When a request arrives for a local model:
 1. The resource manager identifies which group it belongs to (e.g. `local-sdcpp-cuda-flux-schnell` → `cuda-img`)
 2. It takes the hardware lock and waits while another job holds it
 3. It unloads all competing groups on the same hardware (e.g. unloads `cuda-llm`, `cuda-stt-talkies`, `cuda-vllm`)
-4. **For sd.cpp (`cuda-img` / `cpu-img`) only:** it explicitly POSTs `/sdcpp/v1/load?model=<key>` and blocks until the backend has the requested model loaded. See "sd.cpp pre-load" below for why.
+4. **For sd.cpp (`cuda-img` / `cpu-img`) only:** it sends `PUT /v1/generation/engines/sdcpp/model` with the full model ID and blocks until the backend has the requested model loaded. See "sd.cpp pre-load" below for why.
 5. The request proceeds
 6. On completion (success or failure), the lock is released
 
@@ -53,7 +53,9 @@ LiteLLM connects to Redis as the `litellm` ACL user, which can only touch the lo
 
 sd.cpp's image handler uses `TryLockModel` — if the requested model isn't already loaded, the FIRST call triggers a ~5-20 s load (depending on model size) while holding the lock. Any concurrent call inside that window returns 503 `another load or generation in progress`. LiteLLM's image-gen path reacts to a 503 by retrying (`num_retries: 3`) and walking the fallback chain. Every retry hits the same lock, every retry 503s, and the entire fallback chain ends with LiteLLM returning HTTP 200 with an EMPTY `data` array (a router-side bug where image-gen fallback exhaustion masquerades as success).
 
-The resource manager fixes this by issuing the explicit `POST /sdcpp/v1/load?model=<key>` blocking call inside the pre-call hook, while the hardware lock is still held. By the time LiteLLM dispatches the actual `POST /v1/images/generations`, the backend is fully warm and the call succeeds on attempt 1. No 503 storm, no fallback amplification, no empty-data response.
+The resource manager fixes this by issuing the explicit `PUT /v1/generation/engines/sdcpp/model` blocking call inside the pre-call hook, while the hardware lock is still held. By the time LiteLLM dispatches the actual `POST /v1/images/generations`, the backend is fully warm and the call succeeds on attempt 1. No 503 storm, no fallback amplification, no empty-data response.
+
+Aigate falls back to the older stable-diffusion.cpp wrapper's load and unload routes if the backend returns 404 or 405 for the Imagies route.
 
 The pre-load is a no-op (~ms) when the model is already loaded. A failed pre-load (model missing, weights corrupt, GPU OOM) is LOGGED rather than raised — LiteLLM then dispatches the call normally and the caller sees the real backend error rather than an indefinitely-blocked request.
 
@@ -64,7 +66,7 @@ Each service has its own unload API:
 | Service | Unload method |
 | ------- | ------------- |
 | Ollama | `POST /api/generate {"model": "...", "keep_alive": 0}` |
-| sd.cpp | `POST /sdcpp/v1/unload` |
+| sd.cpp | `DELETE /v1/generation/engines/sdcpp/model` |
 | talkies / vllm-cuda / llamacpp-cuda | `DELETE /api/ps/{model_id}` (per model) or `POST /unload` (kill any loaded) |
 | audiolla | `POST /v1/unload` (bulk evict every loaded engine) |
 | flickies | `GET /v1/engines` + `DELETE /v1/engines/{slug}` (per loaded engine) |

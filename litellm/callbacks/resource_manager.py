@@ -193,6 +193,14 @@ async def _unload_cpu_llm():
 
 _SDCPP_CUDA_URL = "http://sdcpp-cuda:7234"
 _SDCPP_CPU_URL = "http://sdcpp:7234"
+_SDCPP_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
+
+
+async def _unload_sdcpp_model(client: httpx.AsyncClient, base_url: str) -> httpx.Response:
+    response = await client.delete(f"{base_url}{_SDCPP_MODEL_PATH}")
+    if response.status_code in (404, 405):
+        return await client.post(f"{base_url}/sdcpp/v1/unload")
+    return response
 
 
 async def _unload_cuda_img():
@@ -200,7 +208,7 @@ async def _unload_cuda_img():
     logger.warning("[resource_manager] unloading cuda-img (sdcpp-cuda)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await client.post(f"{_SDCPP_CUDA_URL}/sdcpp/v1/unload")
+            r = await _unload_sdcpp_model(client, _SDCPP_CUDA_URL)
             logger.warning(
                 "[resource_manager] cuda-img unloaded, status=%s", r.status_code
             )
@@ -213,7 +221,7 @@ async def _unload_cpu_img():
     logger.warning("[resource_manager] unloading cpu-img (sdcpp)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await client.post(f"{_SDCPP_CPU_URL}/sdcpp/v1/unload")
+            r = await _unload_sdcpp_model(client, _SDCPP_CPU_URL)
             logger.warning(
                 "[resource_manager] cpu-img unloaded, status=%s", r.status_code
             )
@@ -223,14 +231,13 @@ async def _unload_cpu_img():
 
 # Model-key extraction for sdcpp preload. LiteLLM aliases follow the
 # `local-sdcpp-{cuda,cpu}-<model-key>` shape — strip the prefix to get
-# what sdcpp's /sdcpp/v1/load endpoint expects.
+# the short key expected by the legacy wrapper.
 _SDCPP_CUDA_PREFIX = "local-sdcpp-cuda-"
 _SDCPP_CPU_PREFIX = "local-sdcpp-cpu-"
 
 
-async def _preload_sdcpp(base_url: str, model_key: str) -> None:
-    """POST /sdcpp/v1/load?model=<key> and block until sdcpp has the model
-    loaded.
+async def _preload_sdcpp(base_url: str, model_key: str, model_id: str) -> None:
+    """Select the model on the sdcpp engine and wait until it has loaded.
 
     Why this exists: sdcpp's image-gen handler `TryLockModel`-s on every
     POST /v1/images/generations. If the model isn't loaded yet, the FIRST
@@ -256,11 +263,10 @@ async def _preload_sdcpp(base_url: str, model_key: str) -> None:
     """
     async with httpx.AsyncClient(timeout=180.0) as client:
         try:
-            r = await client.post(
-                f"{base_url}/sdcpp/v1/load",
-                params={"model": model_key},
-            )
-            if r.status_code == 200:
+            r = await client.put(f"{base_url}{_SDCPP_MODEL_PATH}", json={"model": model_id})
+            if r.status_code in (404, 405):
+                r = await client.post(f"{base_url}/sdcpp/v1/load", params={"model": model_key})
+            if r.is_success:
                 logger.warning(
                     "[resource_manager] sdcpp preloaded model=%s body=%s",
                     model_key, r.text[:200],
@@ -902,7 +908,7 @@ class ResourceManager(CustomLogger):
             sdcpp_target = _sdcpp_key_for(model, group)
             if sdcpp_target is not None:
                 base_url, model_key = sdcpp_target
-                await _preload_sdcpp(base_url, model_key)
+                await _preload_sdcpp(base_url, model_key, model)
 
             logger.warning("[resource_manager] done for model=%s", model)
             return data

@@ -82,6 +82,49 @@ class MCPGroupTest(unittest.TestCase):
         )
 
 
+class SdcppEngineControlTest(unittest.IsolatedAsyncioTestCase):
+    async def test_preload_prefers_engine_route_and_falls_back_only_when_missing(self) -> None:
+        base = "http://sdcpp:7234"
+        model_id = "local-sdcpp-cpu-sd-turbo"
+        for status in (204, 404, 405, 503):
+            with self.subTest(status=status):
+                requests = []
+
+                def handle(request):
+                    requests.append(request)
+                    return httpx.Response(status if len(requests) == 1 else 200)
+
+                client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+                with patch.object(rm.httpx, "AsyncClient", return_value=client):
+                    await rm._preload_sdcpp(base, "sd-turbo", model_id)
+                self.assertEqual(requests[0].method, "PUT")
+                self.assertEqual(requests[0].url.path, "/v1/generation/engines/sdcpp/model")
+                self.assertEqual(json.loads(requests[0].content), {"model": model_id})
+                if status in (404, 405):
+                    self.assertEqual(requests[1].url.path, "/sdcpp/v1/load")
+                    self.assertEqual(requests[1].url.params["model"], "sd-turbo")
+                else:
+                    self.assertEqual(len(requests), 1)
+
+    async def test_unload_does_not_fall_back_when_the_engine_is_busy(self) -> None:
+        base = "http://sdcpp:7234"
+        for status in (204, 404, 409):
+            with self.subTest(status=status):
+                requests = []
+
+                def handle(request):
+                    requests.append((request.method, request.url.path))
+                    return httpx.Response(status if len(requests) == 1 else 200)
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+                    response = await rm._unload_sdcpp_model(client, base)
+                expected = [("DELETE", "/v1/generation/engines/sdcpp/model")]
+                if status == 404:
+                    expected.append(("POST", "/sdcpp/v1/unload"))
+                self.assertEqual(requests, expected)
+                self.assertEqual(response.status_code, 200 if status == 404 else status)
+
+
 class LlamacppUnloadTest(unittest.IsolatedAsyncioTestCase):
     async def test_ollama_unloads_models_on_the_selected_server(self) -> None:
         for base in ("http://ollama-cuda:11434",):

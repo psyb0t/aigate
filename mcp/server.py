@@ -924,6 +924,7 @@ AIGATE_TOKEN = os.environ.get("AIGATE_TOKEN", "")
 PREDICTALOT_AUTH_TOKEN = os.environ.get("PREDICTALOT_AUTH_TOKEN", "")
 DECIDEALOT_AUTH_TOKEN = os.environ.get("DECIDEALOT_AUTH_TOKEN", "")
 MODELS_UNLOAD_PATH = "/v1/models/unload"
+_SDCPP_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 
 
 def _bearer_headers() -> dict:
@@ -952,10 +953,12 @@ async def _unload_ollama(client: httpx.AsyncClient, base: str) -> dict:
 
 
 async def _unload_sdcpp(client: httpx.AsyncClient, base: str) -> dict:
-    """sd.cpp: POST /sdcpp/v1/unload (single-slot, one-shot)."""
+    """Unload Imagies' sdcpp engine, with support for an older wrapper."""
     try:
-        r = await client.post(f"{base}/sdcpp/v1/unload")
-        return {"status": "ok", "http": r.status_code}
+        r = await client.delete(f"{base}{_SDCPP_MODEL_PATH}")
+        if r.status_code in (404, 405):
+            r = await client.post(f"{base}/sdcpp/v1/unload")
+        return {"status": "ok" if r.is_success else "error", "http": r.status_code}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
 

@@ -4,8 +4,9 @@
 # own compose changes in docker-compose.override.yml, which Compose merges on
 # top of the base and which nothing upstream ever touches.
 .env
+.env.*
+!.env.example
 docker-compose.override.yml
-.env.limits
 *.key
 *.pem
 .research_files
@@ -13,9 +14,9 @@ docker-compose.override.yml
 .agent_knowledge/
 .testing/
 .secaudit/
-AGENTS.md
 CODEX.local.md
-CLAUDE.md
+CLAUDE.local.md
+*.local.json
 PLAN.md
 implplan.md
 NOTES.md
@@ -126,3 +127,8 @@ COUNTER_REVIEW.md
 
 # Review receipt for the local release script.
 git-update.sh.debot
+
+# Documentation build artifacts
+website/.docusaurus/
+website/build/
+website/node_modules/

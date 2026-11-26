@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## [v12.0.2] (2026-11-26)
+
+### Changed
+
+- Published searchable setup, provider, MCP and service guides with Docusaurus.
+- Model preloading and eviction use Imagies' engine controls when available. Aigate falls back to the older stable-diffusion.cpp wrapper's routes when needed.
+
 ## [v12.0.1] (2026-11-05)
 
 ### Security

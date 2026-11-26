@@ -1,0 +1,9 @@
+# aigate
+
+> Self-hosted gateway for AI models and tools behind one OpenAI-compatible endpoint.
+
+- [Overview](https://psyb0t.github.io/aigate/)
+- [Providers](https://psyb0t.github.io/aigate/providers/)
+- [MCP tools](https://psyb0t.github.io/aigate/mcp-tools/)
+- [Service guides](https://psyb0t.github.io/aigate/services/)
+- [Docker Compose setup](https://github.com/psyb0t/aigate#setup)

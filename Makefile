@@ -345,6 +345,21 @@ logs:
 limits:
 	@bash recommend-limits.sh
 
+.PHONY: docs-build
+DOCS_NODE_IMAGE := node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+DOCS_CACHE := .testing/docs-cache
+DOCS_RUN := docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
+	--user $(shell id -u):$(shell id -g) -e HOME=/tmp -e COREPACK_HOME=/cache/corepack \
+	-v "$(CURDIR)/$(DOCS_CACHE):/cache" \
+	-v "$(CURDIR)/docs:/work/docs:ro" -v "$(CURDIR)/website:/work/website" -w /work/website
+
+docs-build: | $(DOCS_CACHE) ## Build Docusaurus and fail on broken documentation links
+	@$(DOCS_RUN) $(DOCS_NODE_IMAGE) corepack pnpm install --frozen-lockfile --ignore-scripts --store-dir /cache/pnpm
+	@$(DOCS_RUN) --network none $(DOCS_NODE_IMAGE) corepack pnpm run build
+
+$(DOCS_CACHE):
+	@mkdir -p "$@"
+
 help:
 	@echo ""
 	@echo "Usage: make <target>"
@@ -359,6 +374,7 @@ help:
 	@echo "  restart-audiolla Recreate enabled Audiolla variants from locally available pinned images only"
 	@echo "  build-config  Regenerate litellm/config.yaml from fragments"
 	@echo "  limits        Check enabled services fit this machine, write CPU caps to .env.limits"
+	@echo "  docs-build    Build the Docusaurus site and check its links"
 	@echo "  test          Run test suite (stack must be running)"
 	@echo "  test-unit     Run LiteLLM callback unit tests against a throwaway Redis (no running stack)"
 	@echo "  build-decidealot Build Aigate's CPU/CUDA Decidealot admission wrappers"
