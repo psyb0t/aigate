@@ -1,7 +1,7 @@
 # vllm CUDA — text LLMs and embeddings served via supervised `vllm serve`.
 # Only one model is resident in VRAM at a time — the wrapper restarts
 # vllm-serve when switching. The LiteLLM resource_manager evicts vllm-cuda
-# whenever a competing CUDA job (ollama-cuda / sdcpp-cuda / talkies-cuda)
+# whenever a competing CUDA job (ollama-cuda / imagies-cuda / talkies-cuda)
 # arrives.
 
 # ── Nomic Embed v2 (MoE, 305M active) ─────────────────────────────────────

@@ -62,14 +62,14 @@ ifeq ($(strip $(OLLAMA_CUDA)),1)
   _PROFILES += ollama-cuda
 endif
 
-# sdcpp: opt-in with SDCPP=1
-ifeq ($(strip $(SDCPP)),1)
-  _PROFILES += sdcpp
+# imagies: opt-in with IMAGIES=1
+ifeq ($(strip $(IMAGIES)),1)
+  _PROFILES += imagies
 endif
 
-# sdcpp CUDA: opt-in with SDCPP_CUDA=1
-ifeq ($(strip $(SDCPP_CUDA)),1)
-  _PROFILES += sdcpp-cuda
+# imagies CUDA: opt-in with IMAGIES_CUDA=1
+ifeq ($(strip $(IMAGIES_CUDA)),1)
+  _PROFILES += imagies-cuda
 endif
 
 # talkies: opt-in with TALKIES=1 (CPU — whisper + canary-180m ASR + Kokoro TTS)
@@ -198,10 +198,10 @@ endif
 ifeq ($(strip $(TALKIES_CUDA)),1)
   _HAS_MCP := 1
 endif
-ifeq ($(strip $(SDCPP)),1)
+ifeq ($(strip $(IMAGIES)),1)
   _HAS_MCP := 1
 endif
-ifeq ($(strip $(SDCPP_CUDA)),1)
+ifeq ($(strip $(IMAGIES_CUDA)),1)
   _HAS_MCP := 1
 endif
 ifeq ($(strip $(SEARXNG)),1)
@@ -281,7 +281,7 @@ run-bg:
 	docker compose up -d --build --force-recreate
 
 down:
-	COMPOSE_PROFILES=claudebox,pibox-zai,pibox,cloudflared,hybrids3,browser,ollama,ollama-cuda,sdcpp,sdcpp-cuda,talkies,talkies-cuda,vllm,vllm-cuda,llamacpp,llamacpp-cuda,mcp,librechat,searxng,telethon,tailscale,predictalot,predictalot-cuda,decidealot,decidealot-cuda,audiolla,audiolla-cuda,flickies,flickies-cuda,piston,mailbox \
+	COMPOSE_PROFILES=claudebox,pibox-zai,pibox,cloudflared,hybrids3,browser,ollama,ollama-cuda,imagies,imagies-cuda,talkies,talkies-cuda,vllm,vllm-cuda,llamacpp,llamacpp-cuda,mcp,librechat,searxng,telethon,tailscale,predictalot,predictalot-cuda,decidealot,decidealot-cuda,audiolla,audiolla-cuda,flickies,flickies-cuda,piston,mailbox \
 		docker compose down --remove-orphans
 
 restart: down run-bg
@@ -394,8 +394,8 @@ help:
 	@echo "  browser       set BROWSER=1"
 	@echo "  ollama        set OLLAMA=1 (CPU inference)"
 	@echo "  ollama-cuda   set OLLAMA_CUDA=1 (NVIDIA GPU inference)"
-	@echo "  sdcpp         set SDCPP=1 (CPU image generation)"
-	@echo "  sdcpp-cuda    set SDCPP_CUDA=1 (NVIDIA GPU image generation)"
+	@echo "  imagies         set IMAGIES=1 (CPU image generation)"
+	@echo "  imagies-cuda    set IMAGIES_CUDA=1 (NVIDIA GPU image generation)"
 	@echo "  talkies       set TALKIES=1 (CPU unified ASR + Kokoro TTS, VAD-chunked)"
 	@echo "  talkies-cuda  set TALKIES_CUDA=1 (GPU ASR + Kokoro + Qwen3-TTS voice cloning)"
 	@echo "  librechat     set LIBRECHAT=1"

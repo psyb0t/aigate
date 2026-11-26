@@ -338,26 +338,26 @@ CUDA-accelerated talkies (`psyb0t/talkies:v0.17.0-cuda`). Adds Parakeet TDT, Can
 | `local-talkies-cuda-qwen3-tts-1.7b-design` | Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign | TTS — VoiceDesign mode. Pass `voice="design"` (sentinel) + `instructions=<natural-language description>` (e.g. `"a young energetic female voice"`); model synthesises a voice that matches the description |
 | `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | TTS — expressive English only, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds go inline in `input` as bracketed tags; the tokenizer defines exactly 19, so anything else in brackets is spoken literally. `voice=builtin` or a reference `.wav` under `${DATA_DIR_TALKIES}/custom-voices/` — no transcript needed, but the clip must exceed 5 seconds. `speed` is ignored. Output carries a neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` to disable it. See [the Talkies service guide](services/talkies.md#chatterbox-turbo-emotion-tags) for the tag list |
 
-## sd.cpp CPU (local — `SDCPP=1`)
+## Imagies CPU (local — `IMAGIES=1`)
 
-Local CPU image generation in [Imagies](https://github.com/psyb0t/docker-imagies) via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with model hot-swap, idle auto-unload, OpenAI-compatible `/v1/images/generations`. Models cached in `.data/sdcpp/`.
+Local CPU image generation in [Imagies](https://github.com/psyb0t/docker-imagies) via [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Go wrapper with model hot-swap, idle auto-unload, OpenAI-compatible `/v1/images/generations`. Models cached in `.data/imagies/`.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
-| `local-sdcpp-cpu-sd-turbo` | stabilityai/sd-turbo | fastest, smallest (~1.7GB) |
-| `local-sdcpp-cpu-sdxl-turbo` | stabilityai/sdxl-turbo | better quality (~2.5GB) |
+| `local-imagies-cpu-sd-turbo` | stabilityai/sd-turbo | fastest, smallest (~1.7GB) |
+| `local-imagies-cpu-sdxl-turbo` | stabilityai/sdxl-turbo | better quality (~2.5GB) |
 
-## sd.cpp CUDA (local NVIDIA — `SDCPP_CUDA=1`)
+## Imagies CUDA (local NVIDIA — `IMAGIES_CUDA=1`)
 
 CUDA-accelerated image generation. Same Go wrapper with CUDA backend. Non-blocking: it rejects concurrent requests with 503 (the resource manager's hardware lock handles scheduling).
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
-| `local-sdcpp-cuda-sd-turbo` | stabilityai/sd-turbo | fastest on GPU (~1.7GB VRAM) |
-| `local-sdcpp-cuda-sdxl-turbo` | stabilityai/sdxl-turbo | fast, good quality (~2.5GB VRAM) |
-| `local-sdcpp-cuda-sdxl-lightning` | ByteDance/SDXL-Lightning | fast, high quality (~2.5GB VRAM) |
-| `local-sdcpp-cuda-flux-schnell` | black-forest-labs/FLUX.1-schnell | best quality, largest (~7GB VRAM) |
-| `local-sdcpp-cuda-juggernaut-xi` | RunDiffusion/Juggernaut-XI-v11 | photorealistic SDXL fine-tune (~5GB VRAM) |
+| `local-imagies-cuda-sd-turbo` | stabilityai/sd-turbo | fastest on GPU (~1.7GB VRAM) |
+| `local-imagies-cuda-sdxl-turbo` | stabilityai/sdxl-turbo | fast, good quality (~2.5GB VRAM) |
+| `local-imagies-cuda-sdxl-lightning` | ByteDance/SDXL-Lightning | fast, high quality (~2.5GB VRAM) |
+| `local-imagies-cuda-flux-schnell` | black-forest-labs/FLUX.1-schnell | best quality, largest (~7GB VRAM) |
+| `local-imagies-cuda-juggernaut-xi` | RunDiffusion/Juggernaut-XI-v11 | photorealistic SDXL fine-tune (~5GB VRAM) |
 
 ## vLLM CPU (local — `VLLM=1`)
 
@@ -371,7 +371,7 @@ Supervised single-model wrapper around `vllm serve` on top of the `vllm/vllm-ope
 
 ## vLLM CUDA (local NVIDIA — `VLLM_CUDA=1`)
 
-Supervised single-model wrapper around `vllm serve` for chat/completions/embeddings. Only one model resident in VRAM at a time — the wrapper restarts the subprocess when a different model is requested. Idle-unloads after `VLLM_CUDA_MODEL_TTL` (default 10m). The LiteLLM resource_manager evicts vllm-cuda whenever a competing CUDA job (ollama / sdcpp / talkies) arrives. Add or change models by editing `vllm/models.cuda.json`. Both CPU and CUDA variants share the same `${DATA_DIR_VLLM}/models/` weight store.
+Supervised single-model wrapper around `vllm serve` for chat/completions/embeddings. Only one model resident in VRAM at a time — the wrapper restarts the subprocess when a different model is requested. Idle-unloads after `VLLM_CUDA_MODEL_TTL` (default 10m). The LiteLLM resource_manager evicts vllm-cuda whenever a competing CUDA job (ollama / imagies / talkies) arrives. Add or change models by editing `vllm/models.cuda.json`. Both CPU and CUDA variants share the same `${DATA_DIR_VLLM}/models/` weight store.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
@@ -380,7 +380,7 @@ Supervised single-model wrapper around `vllm serve` for chat/completions/embeddi
 
 ## llama.cpp CPU (local — `LLAMACPP=1`)
 
-Supervised single-model wrapper around `llama-server` for GGUF chat / completions / embeddings, with native vision support via `mmproj`. Same lifecycle as vllm-wrap (`/api/ps`, `DELETE /api/ps/{model_id}`, idle TTL unload). The LiteLLM resource_manager evicts llamacpp whenever a competing CPU job (ollama / sdcpp-cpu / talkies-cpu / vllm-cpu) arrives. Add or change models by editing `llamacpp/models.cpu.json`. Wrapper rewrites `image_url.url: https://...` to `data:` URLs transparently so any OpenAI vision client works. **Server-side PDF input** + **auto `--ctx-size`** — see the Surya row below.
+Supervised single-model wrapper around `llama-server` for GGUF chat / completions / embeddings, with native vision support via `mmproj`. Same lifecycle as vllm-wrap (`/api/ps`, `DELETE /api/ps/{model_id}`, idle TTL unload). The LiteLLM resource_manager evicts llamacpp whenever a competing CPU job (ollama / imagies-cpu / talkies-cpu / vllm-cpu) arrives. Add or change models by editing `llamacpp/models.cpu.json`. Wrapper rewrites `image_url.url: https://...` to `data:` URLs transparently so any OpenAI vision client works. **Server-side PDF input** + **auto `--ctx-size`** — see the Surya row below.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |
@@ -388,7 +388,7 @@ Supervised single-model wrapper around `llama-server` for GGUF chat / completion
 
 ## llama.cpp CUDA (local NVIDIA — `LLAMACPP_CUDA=1`)
 
-Same wrapper as the CPU variant but with `--n-gpu-layers 999` and the CUDA base image. Strongly preferred for vision-VLM work — Surya OCR 2 on a single A4 page at 96 DPI is ~seconds on CUDA vs minutes on CPU. Shares `${DATA_DIR_LLAMACPP}/models/` with the CPU variant — enabling both does not duplicate downloads. Participates in the LiteLLM resource_manager `cuda-llamacpp` group, so it evicts (and is evicted by) ollama-cuda / sdcpp-cuda / talkies-cuda / vllm-cuda under VRAM contention.
+Same wrapper as the CPU variant but with `--n-gpu-layers 999` and the CUDA base image. Strongly preferred for vision-VLM work — Surya OCR 2 on a single A4 page at 96 DPI is ~seconds on CUDA vs minutes on CPU. Shares `${DATA_DIR_LLAMACPP}/models/` with the CPU variant — enabling both does not duplicate downloads. Participates in the LiteLLM resource_manager `cuda-llamacpp` group, so it evicts (and is evicted by) ollama-cuda / imagies-cuda / talkies-cuda / vllm-cuda under VRAM contention.
 
 | Alias | Model | Notes |
 | ----- | ----- | ----- |

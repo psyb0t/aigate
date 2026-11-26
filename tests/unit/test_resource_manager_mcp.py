@@ -40,6 +40,14 @@ async def _is_held(client: aioredis.Redis, key: str) -> bool:
 
 
 class MCPGroupTest(unittest.TestCase):
+    def test_imagies_aliases_route_to_the_matching_service(self) -> None:
+        for device, service in (("cpu", "imagies"), ("cuda", "imagies-cuda")):
+            with self.subTest(device=device):
+                model = f"local-imagies-{device}-sd-turbo"
+                group = rm._get_group(model)
+                self.assertEqual(group, f"{device}-img")
+                self.assertEqual(rm._imagies_url_for(model, group), f"http://{service}:7234")
+
     def test_ollama_cache_groups_share_cuda_hardware(self) -> None:
         cases = [
             ("local-ollama-cuda-llama3.2-3b", "cuda-llm"),
@@ -82,10 +90,10 @@ class MCPGroupTest(unittest.TestCase):
         )
 
 
-class SdcppEngineControlTest(unittest.IsolatedAsyncioTestCase):
-    async def test_preload_prefers_engine_route_and_falls_back_only_when_missing(self) -> None:
-        base = "http://sdcpp:7234"
-        model_id = "local-sdcpp-cpu-sd-turbo"
+class ImagiesEngineControlTest(unittest.IsolatedAsyncioTestCase):
+    async def test_preload_calls_the_engine_route_with_full_model_id(self) -> None:
+        base = "http://imagies:7234"
+        model_id = "local-imagies-cpu-sd-turbo"
         for status in (204, 404, 405, 503):
             with self.subTest(status=status):
                 requests = []
@@ -96,18 +104,15 @@ class SdcppEngineControlTest(unittest.IsolatedAsyncioTestCase):
 
                 client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
                 with patch.object(rm.httpx, "AsyncClient", return_value=client):
-                    await rm._preload_sdcpp(base, "sd-turbo", model_id)
+                    await rm._preload_imagies(base, model_id)
                 self.assertEqual(requests[0].method, "PUT")
                 self.assertEqual(requests[0].url.path, "/v1/generation/engines/sdcpp/model")
                 self.assertEqual(json.loads(requests[0].content), {"model": model_id})
-                if status in (404, 405):
-                    self.assertEqual(requests[1].url.path, "/sdcpp/v1/load")
-                    self.assertEqual(requests[1].url.params["model"], "sd-turbo")
-                else:
-                    self.assertEqual(len(requests), 1)
+                self.assertEqual(len(requests), 1)
 
-    async def test_unload_does_not_fall_back_when_the_engine_is_busy(self) -> None:
-        base = "http://sdcpp:7234"
+
+    async def test_unload_returns_the_engine_status(self) -> None:
+        base = "http://imagies:7234"
         for status in (204, 404, 409):
             with self.subTest(status=status):
                 requests = []
@@ -117,12 +122,9 @@ class SdcppEngineControlTest(unittest.IsolatedAsyncioTestCase):
                     return httpx.Response(status if len(requests) == 1 else 200)
 
                 async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-                    response = await rm._unload_sdcpp_model(client, base)
-                expected = [("DELETE", "/v1/generation/engines/sdcpp/model")]
-                if status == 404:
-                    expected.append(("POST", "/sdcpp/v1/unload"))
-                self.assertEqual(requests, expected)
-                self.assertEqual(response.status_code, 200 if status == 404 else status)
+                    response = await rm._unload_imagies_model(client, base)
+                self.assertEqual(requests, [("DELETE", "/v1/generation/engines/sdcpp/model")])
+                self.assertEqual(response.status_code, status)
 
 
 class LlamacppUnloadTest(unittest.IsolatedAsyncioTestCase):

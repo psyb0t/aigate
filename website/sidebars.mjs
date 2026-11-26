@@ -1,6 +1,10 @@
 export default {
   docs: [
     "README",
+    "setup",
+    "usage",
+    "architecture",
+    "operations",
     "providers",
     "mcp-tools",
     "mcp-oauth",

@@ -1,4 +1,4 @@
-"""Provider activation must match Decidealot's enabled-by-default CLM contract."""
+"""Check provider activation and the resulting LiteLLM configuration."""
 
 import runpy
 import shutil
@@ -77,6 +77,44 @@ class DecidealotEncoderActivationTest(unittest.TestCase):
                 providers = BUILD_CONFIG["active_providers"](environment)
                 self.assertEqual(ENCODER_PROVIDER in providers, expected)
                 self.assertEqual(providers.count(ENCODER_PROVIDER), int(expected))
+
+
+class ImagiesActivationTest(unittest.TestCase):
+    def test_generated_config_activates_each_imagies_profile(self):
+        repository = Path(__file__).resolve().parents[2]
+        cases = (
+            ("IMAGIES=1\n", {"cpu"}),
+            ("IMAGIES_CUDA=1\n", {"cuda"}),
+            ("IMAGIES=1\nIMAGIES_CUDA=1\n", {"cpu", "cuda"}),
+        )
+        for flags, enabled in cases:
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as directory:
+                workspace = Path(directory)
+                litellm = workspace / "litellm"
+                shutil.copytree(repository / "litellm/config", litellm / "config")
+                shutil.copyfile(
+                    repository / "litellm/build-config.py", litellm / "build-config.py"
+                )
+                (workspace / ".env").write_text(flags, encoding="utf-8")
+                subprocess.run(
+                    [sys.executable, str(litellm / "build-config.py")],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                generated = (litellm / "config.yaml").read_text(encoding="utf-8")
+                models = BUILD_CONFIG["extract_model_names"](generated)
+                self.assertEqual(
+                    {
+                        device
+                        for device in ("cpu", "cuda")
+                        if f"local-imagies-{device}-sd-turbo" in models
+                    },
+                    enabled,
+                )
+                for device, service in (("cpu", "imagies"), ("cuda", "imagies-cuda")):
+                    self.assertEqual(f"http://{service}:7234/v1" in generated, device in enabled)
+                self.assertNotIn("local-sdcpp-", generated)
 
 
 if __name__ == "__main__":

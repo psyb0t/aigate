@@ -31,7 +31,7 @@ for t in tools:
 # ── MCP media tools present ───────────────────────────────────────────────
 
 _has_image_providers() {
-    [ "${HUGGINGFACE:-}" = "1" ] || [ "${OPENAI:-}" = "1" ] || [ "${SDCPP:-}" = "1" ] || [ "${SDCPP_CUDA:-}" = "1" ]
+    [ "${HUGGINGFACE:-}" = "1" ] || [ "${OPENAI:-}" = "1" ] || [ "${IMAGIES:-}" = "1" ] || [ "${IMAGIES_CUDA:-}" = "1" ]
 }
 
 _has_tts_providers() {
@@ -78,13 +78,13 @@ test_mcp_media_tool_descriptions() {
             assert_contains "$img_desc" "openai-dall-e-3" \
                 "image description lists openai-dall-e-3 (OPENAI=1)" || return 1
         fi
-        if [ "${SDCPP:-}" = "1" ]; then
-            assert_contains "$img_desc" "local-sdcpp-cpu-sd-turbo" \
-                "image description lists local-sdcpp-cpu-sd-turbo (SDCPP=1)" || return 1
+        if [ "${IMAGIES:-}" = "1" ]; then
+            assert_contains "$img_desc" "local-imagies-cpu-sd-turbo" \
+                "image description lists local-imagies-cpu-sd-turbo (IMAGIES=1)" || return 1
         fi
-        if [ "${SDCPP_CUDA:-}" = "1" ]; then
-            assert_contains "$img_desc" "local-sdcpp-cuda-sd-turbo" \
-                "image description lists local-sdcpp-cuda-sd-turbo (SDCPP_CUDA=1)" || return 1
+        if [ "${IMAGIES_CUDA:-}" = "1" ]; then
+            assert_contains "$img_desc" "local-imagies-cuda-sd-turbo" \
+                "image description lists local-imagies-cuda-sd-turbo (IMAGIES_CUDA=1)" || return 1
         fi
     fi
 
@@ -186,19 +186,19 @@ print('no')
     echo "OK: mcp_media_generate_image"
 }
 
-# ── Image generation via sdcpp-cuda (through LiteLLM + resource manager) ─
+# ── Image generation via imagies-cuda (through LiteLLM + resource manager) ─
 
-test_mcp_media_generate_image_sdcpp_cuda() {
-    if [ "${SDCPP_CUDA:-}" != "1" ]; then
-        echo "  SKIP: SDCPP_CUDA not enabled"
-        echo "OK: mcp_media_generate_image_sdcpp_cuda (skipped)"
+test_mcp_media_generate_image_imagies_cuda() {
+    if [ "${IMAGIES_CUDA:-}" != "1" ]; then
+        echo "  SKIP: IMAGIES_CUDA not enabled"
+        echo "OK: mcp_media_generate_image_imagies_cuda (skipped)"
         return 0
     fi
 
     local result
     result=$(_mcp_call_tool "mcp_tools-generate_image" \
-        '{"prompt":"a solid blue circle on white background","model":"local-sdcpp-cuda-sd-turbo","size":"512x512"}')
-    assert_not_empty "$result" "got sdcpp-cuda image response" || return 1
+        '{"prompt":"a solid blue circle on white background","model":"local-imagies-cuda-sd-turbo","size":"512x512"}')
+    assert_not_empty "$result" "got imagies-cuda image response" || return 1
 
     local valid
     valid=$(echo "$result" | python3 -c "
@@ -209,15 +209,15 @@ for c in content:
     if c.get('type') != 'text':
         continue
     inner = json.loads(c['text'])
-    if inner.get('prompt') and inner.get('model') == 'local-sdcpp-cuda-sd-turbo' and (inner.get('url') or inner.get('urls')):
+    if inner.get('prompt') and inner.get('model') == 'local-imagies-cuda-sd-turbo' and (inner.get('url') or inner.get('urls')):
         print('yes')
         sys.exit()
 print('no')
 " 2>/dev/null)
     assert_eq "$valid" "yes" \
-        "sdcpp-cuda response has prompt, correct model, and url" || return 1
+        "imagies-cuda response has prompt, correct model, and url" || return 1
 
-    echo "OK: mcp_media_generate_image_sdcpp_cuda"
+    echo "OK: mcp_media_generate_image_imagies_cuda"
 }
 
 # ── TTS generation (actual call) ─────────────────────────────────────────
@@ -256,14 +256,14 @@ print('no')
 # ── E2E: LLM → tool_call → MCP image gen → LLM response ────────────────
 
 test_mcp_media_e2e_llm_image_gen() {
-    if [ "${SDCPP_CUDA:-}" != "1" ] || [ "${OLLAMA_CUDA:-}" != "1" ]; then
-        echo "  SKIP: SDCPP_CUDA + OLLAMA_CUDA not both enabled"
+    if [ "${IMAGIES_CUDA:-}" != "1" ] || [ "${OLLAMA_CUDA:-}" != "1" ]; then
+        echo "  SKIP: IMAGIES_CUDA + OLLAMA_CUDA not both enabled"
         echo "OK: mcp_media_e2e_llm_image_gen (skipped)"
         return 0
     fi
 
     local llm_model="local-ollama-cuda-qwen3-8b"
-    local img_model="local-sdcpp-cuda-sd-turbo"
+    local img_model="local-imagies-cuda-sd-turbo"
 
     # Step 1: Ask LLM to generate an image, forcing tool use
     local step1
@@ -400,7 +400,7 @@ ALL_TESTS+=(
     test_mcp_media_image_bad_model
     test_mcp_media_tts_bad_model
     test_mcp_media_generate_image
-    test_mcp_media_generate_image_sdcpp_cuda
+    test_mcp_media_generate_image_imagies_cuda
     test_mcp_media_generate_tts
     test_mcp_media_e2e_llm_image_gen
 )

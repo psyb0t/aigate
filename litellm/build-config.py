@@ -139,8 +139,8 @@ def active_providers(env):
         ("ollama-cuda",     lambda e: is_flag(e, "OLLAMA_CUDA")),
         ("talkies",        lambda e: is_flag(e, "TALKIES")),
         ("talkies-cuda",   lambda e: is_flag(e, "TALKIES_CUDA")),
-        ("sdcpp",          lambda e: is_flag(e, "SDCPP")),
-        ("sdcpp-cuda",     lambda e: is_flag(e, "SDCPP_CUDA")),
+        ("imagies",          lambda e: is_flag(e, "IMAGIES")),
+        ("imagies-cuda",     lambda e: is_flag(e, "IMAGIES_CUDA")),
         ("vllm",           lambda e: is_flag(e, "VLLM")),
         ("vllm-cuda",      lambda e: is_flag(e, "VLLM_CUDA")),
         ("llamacpp",       lambda e: is_flag(e, "LLAMACPP")),
@@ -171,7 +171,7 @@ def active_mcp_servers(env):
         ("flickies",      lambda e: is_flag(e, "FLICKIES")),
         ("flickies-cuda", lambda e: is_flag(e, "FLICKIES_CUDA")),
         ("mcp",           lambda e: any(
-            is_flag(e, f) for f in ("HUGGINGFACE", "OPENAI", "TALKIES", "TALKIES_CUDA", "SDCPP", "SDCPP_CUDA", "SEARXNG")
+            is_flag(e, f) for f in ("HUGGINGFACE", "OPENAI", "TALKIES", "TALKIES_CUDA", "IMAGIES", "IMAGIES_CUDA", "SEARXNG")
         )),
     ]
     return [name for name, check in checks if check(env)]

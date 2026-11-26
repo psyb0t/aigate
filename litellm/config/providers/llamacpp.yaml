@@ -1,7 +1,7 @@
 # llamacpp CPU — GGUF VLM serving via supervised `llama-server`. Only one
 # model is resident in RAM at a time — the wrapper restarts llama-server
 # when switching. The LiteLLM resource_manager evicts llamacpp whenever a
-# competing CPU job (ollama / sdcpp / talkies-cpu / vllm) arrives.
+# competing CPU job (ollama / imagies / talkies-cpu / vllm) arrives.
 
 # ── Surya OCR 2 (Qwen3-VL-style, ~650M, document OCR / layout / table-rec) ──
 # Surya's Python client lib (`surya-ocr` pip package) sends OpenAI vision

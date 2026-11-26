@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## [v14.0.0] (2026-11-26)
+
+### Changed
+
+- Use Imagies names for the CPU and CUDA Compose services, profiles, and settings. LiteLLM exposes the models with the `local-imagies-` prefix.
+- Move setup, usage, architecture, and troubleshooting to the docs site. Keep the README focused on getting started.
+
+### Upgrade
+
+- Replace the old profile flags with `IMAGIES=1` or `IMAGIES_CUDA=1`. Update local overrides and client model IDs using the [upgrade guide](https://psyb0t.github.io/aigate/setup/#upgrade-the-imagies-integration).
+- Set `DATA_DIR_IMAGIES` to your existing weights directory to reuse the files. Both profiles use `.data/imagies` by default.
+- Continue sending image requests to `POST /v1/images/generations` with the new model ID.
+
 ## [v13.0.0] (2026-11-26)
 
 ### Changed
@@ -2054,7 +2067,7 @@ No production code changes. Pure documentation restructure.
   | hybrids3 | [`services/hybrids3.md`](docs/services/hybrids3.md) |
   | browser | [`services/browser.md`](docs/services/browser.md) |
   | searxng | [`services/searxng.md`](docs/services/searxng.md) |
-  | sd.cpp | [`services/sdcpp.md`](docs/services/sdcpp.md) |
+  | sd.cpp | [`services/imagies.md`](docs/services/imagies.md) |
   | vllm / vllm-cuda | [`services/vllm.md`](docs/services/vllm.md) |
   | llamacpp / llamacpp-cuda — Surya OCR 2 + future GGUF VLMs | [`services/llamacpp.md`](docs/services/llamacpp.md) |
   | talkies / talkies-cuda — ASR + TTS | [`services/talkies.md`](docs/services/talkies.md) |

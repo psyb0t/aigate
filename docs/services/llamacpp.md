@@ -398,7 +398,7 @@ Measured end-to-end through LiteLLM → wrapper → `llama-server` on the actual
 | Layout detection | A4 page @ 96 DPI | ~5-10 s |
 | Table recognition | Table-only crop | ~3-6 s |
 
-Suitable for interactive workloads. Idle TTL unload returns VRAM to other CUDA services (ollama / sdcpp / talkies / vllm) — first request after eviction pays the model-load cost (~5-10 s).
+Suitable for interactive workloads. Idle TTL unload returns VRAM to other CUDA services (ollama / imagies / talkies / vllm) — first request after eviction pays the model-load cost (~5-10 s).
 
 ### CPU (4-core container, `--n-gpu-layers 0`)
 

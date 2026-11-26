@@ -4,21 +4,21 @@ CUDA/CPU resource manager for LiteLLM proxy.
 Enforces two things:
 1. Mutual exclusion. Only one CUDA job (and one CPU job) at a time across
    every LiteLLM worker, via a Redis lock (see hardware_lock.py). A chat
-   completion on ollama-cuda blocks until an in-flight sdcpp-cuda image
+   completion on ollama-cuda blocks until an in-flight imagies-cuda image
    generation finishes, and vice-versa.
 2. Competing-group unload — before the request proceeds, all other groups
    on the same hardware are told to free VRAM/RAM.
 
 Groups (CUDA):
   cuda-llm          : local-ollama-cuda-* models
-  cuda-img          : local-sdcpp-cuda-* (sd.cpp image generation)
+  cuda-img          : local-imagies-cuda-* (Imagies image generation)
   cuda-stt-talkies  : local-talkies-cuda-*  (ASR + Kokoro TTS + Qwen3-TTS)
   cuda-vllm         : local-vllm-cuda-*  (text LLMs + embeddings via vllm serve)
   cuda-llamacpp     : local-llamacpp-cuda-*  (vision-VLM serving via llama-server + mmproj)
 
 Groups (CPU):
   cpu-llm           : local-ollama-cpu-* models   (unload frees RAM)
-  cpu-img           : local-sdcpp-cpu-* (sd.cpp image generation)
+  cpu-img           : local-imagies-cpu-* (Imagies image generation)
   cpu-stt-talkies   : local-talkies-*
   cpu-vllm          : local-vllm-*  (text LLMs + embeddings via vllm serve)
   cpu-llamacpp      : local-llamacpp-*  (vision-VLM serving via llama-server + mmproj)
@@ -59,8 +59,8 @@ logger = logging.getLogger("litellm.proxy")
 _CUDA_LLM_PREFIX = "local-ollama-cuda-"
 _CPU_LLM_PREFIX = "local-ollama-cpu-"
 
-_CUDA_IMG_PREFIX = "local-sdcpp-cuda-"
-_CPU_IMG_PREFIX = "local-sdcpp-cpu-"
+_CUDA_IMG_PREFIX = "local-imagies-cuda-"
+_CPU_IMG_PREFIX = "local-imagies-cpu-"
 
 # talkies — unified ASR (whisper + parakeet + canary). Both CPU and CUDA
 # variants share `local-talkies-` prefix; CUDA adds `cuda-` infix.
@@ -88,7 +88,7 @@ _ALL_CUDA_GROUPS = {
     # HTTP APIs through nginx. No `local-<service>-*` model_name is defined
     # so `_get_group()` never returns these — they only appear here as
     # COMPETING groups so LiteLLM-routed calls (talkies / ollama / vllm /
-    # llamacpp / sdcpp) evict them before allocating VRAM. Without this
+    # llamacpp / imagies) evict them before allocating VRAM. Without this
     # a LatentSync or Wav2Lip session hoarding 7+ GiB of VRAM OOM-kills
     # talkies-cuda the moment it tries to load a Whisper model.
     "cuda-audiolla",
@@ -191,24 +191,21 @@ async def _unload_cpu_llm():
             logger.warning("[resource_manager] cpu-llm unload error: %s", e)
 
 
-_SDCPP_CUDA_URL = "http://sdcpp-cuda:7234"
-_SDCPP_CPU_URL = "http://sdcpp:7234"
-_SDCPP_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
+_IMAGIES_CUDA_URL = "http://imagies-cuda:7234"
+_IMAGIES_CPU_URL = "http://imagies:7234"
+_IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 
 
-async def _unload_sdcpp_model(client: httpx.AsyncClient, base_url: str) -> httpx.Response:
-    response = await client.delete(f"{base_url}{_SDCPP_MODEL_PATH}")
-    if response.status_code in (404, 405):
-        return await client.post(f"{base_url}/sdcpp/v1/unload")
-    return response
+async def _unload_imagies_model(client: httpx.AsyncClient, base_url: str) -> httpx.Response:
+    return await client.delete(f"{base_url}{_IMAGIES_MODEL_PATH}")
 
 
 async def _unload_cuda_img():
-    """Tell sdcpp-cuda wrapper to unload the model context and free VRAM."""
-    logger.warning("[resource_manager] unloading cuda-img (sdcpp-cuda)")
+    """Unload the CUDA image generation model and free VRAM."""
+    logger.warning("[resource_manager] unloading cuda-img (imagies-cuda)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await _unload_sdcpp_model(client, _SDCPP_CUDA_URL)
+            r = await _unload_imagies_model(client, _IMAGIES_CUDA_URL)
             logger.warning(
                 "[resource_manager] cuda-img unloaded, status=%s", r.status_code
             )
@@ -217,11 +214,11 @@ async def _unload_cuda_img():
 
 
 async def _unload_cpu_img():
-    """Tell sdcpp wrapper to unload the model context and free RAM."""
-    logger.warning("[resource_manager] unloading cpu-img (sdcpp)")
+    """Unload the CPU image generation model and free RAM."""
+    logger.warning("[resource_manager] unloading cpu-img (imagies)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await _unload_sdcpp_model(client, _SDCPP_CPU_URL)
+            r = await _unload_imagies_model(client, _IMAGIES_CPU_URL)
             logger.warning(
                 "[resource_manager] cpu-img unloaded, status=%s", r.status_code
             )
@@ -229,67 +226,33 @@ async def _unload_cpu_img():
             logger.warning("[resource_manager] cpu-img unload error: %s", e)
 
 
-# Model-key extraction for sdcpp preload. LiteLLM aliases follow the
-# `local-sdcpp-{cuda,cpu}-<model-key>` shape — strip the prefix to get
-# the short key expected by the legacy wrapper.
-_SDCPP_CUDA_PREFIX = "local-sdcpp-cuda-"
-_SDCPP_CPU_PREFIX = "local-sdcpp-cpu-"
-
-
-async def _preload_sdcpp(base_url: str, model_key: str, model_id: str) -> None:
-    """Select the model on the sdcpp engine and wait until it has loaded.
-
-    Why this exists: sdcpp's image-gen handler `TryLockModel`-s on every
-    POST /v1/images/generations. If the model isn't loaded yet, the FIRST
-    call triggers an ~19s load while holding the lock — any concurrent
-    call within that window returns 503 "another load or generation in
-    progress". LiteLLM router responds to a 503 by retrying (num_retries=3)
-    and walking the fallback chain, every attempt hits the same lock,
-    every attempt 503s, and the whole storm ends with LiteLLM returning
-    HTTP 200 + empty `data` because image-gen fallback-exhaustion masks
-    the upstream error.
-
-    Pre-loading inside the resource_manager's pre_call hook (while we still
-    hold the CUDA or CPU hardware lock) means by the time LiteLLM
-    dispatches the actual image-gen call the backend is already warm and
-    the call succeeds on attempt 1. No 503, no fallback storm, no empty-
-    data response. Behaves as a no-op (~ms) when the requested model is
-    already loaded.
-
-    Failures here are LOGGED, not raised. If preload fails (model missing,
-    weights corrupt, GPU OOM), letting LiteLLM call the backend anyway
-    surfaces the real upstream error rather than blocking the request
-    forever.
-    """
+async def _preload_imagies(base_url: str, model_id: str) -> None:
+    """Warm the model while holding the hardware lock so generation starts ready."""
     async with httpx.AsyncClient(timeout=180.0) as client:
         try:
-            r = await client.put(f"{base_url}{_SDCPP_MODEL_PATH}", json={"model": model_id})
-            if r.status_code in (404, 405):
-                r = await client.post(f"{base_url}/sdcpp/v1/load", params={"model": model_key})
+            r = await client.put(f"{base_url}{_IMAGIES_MODEL_PATH}", json={"model": model_id})
             if r.is_success:
                 logger.warning(
-                    "[resource_manager] sdcpp preloaded model=%s body=%s",
-                    model_key, r.text[:200],
+                    "[resource_manager] imagies preloaded model=%s body=%s",
+                    model_id, r.text[:200],
                 )
             else:
                 logger.warning(
-                    "[resource_manager] sdcpp preload non-200 model=%s status=%s body=%s",
-                    model_key, r.status_code, r.text[:200],
+                    "[resource_manager] imagies preload non-200 model=%s status=%s body=%s",
+                    model_id, r.status_code, r.text[:200],
                 )
         except Exception as e:
             logger.warning(
-                "[resource_manager] sdcpp preload error model=%s base=%s: %s",
-                model_key, base_url, e,
+                "[resource_manager] imagies preload error model=%s base=%s: %s",
+                model_id, base_url, e,
             )
 
 
-def _sdcpp_key_for(model: str, group: str) -> tuple[str, str] | None:
-    """Map a LiteLLM model alias to (sdcpp base URL, sdcpp model key).
-    Returns None if the alias doesn't match the expected sdcpp shape."""
-    if group == "cuda-img" and model.startswith(_SDCPP_CUDA_PREFIX):
-        return _SDCPP_CUDA_URL, model[len(_SDCPP_CUDA_PREFIX):]
-    if group == "cpu-img" and model.startswith(_SDCPP_CPU_PREFIX):
-        return _SDCPP_CPU_URL, model[len(_SDCPP_CPU_PREFIX):]
+def _imagies_url_for(model: str, group: str) -> str | None:
+    if group == "cuda-img" and model.startswith(_CUDA_IMG_PREFIX):
+        return _IMAGIES_CUDA_URL
+    if group == "cpu-img" and model.startswith(_CPU_IMG_PREFIX):
+        return _IMAGIES_CPU_URL
     return None
 
 
@@ -897,18 +860,17 @@ class ResourceManager(CustomLogger):
                         "[resource_manager] unload error group=%s: %s", g, result
                     )
 
-            # For sdcpp (cuda-img / cpu-img), block here until the backend
-            # has the requested model loaded. See _preload_sdcpp() docstring
+            # For imagies (cuda-img / cpu-img), block here until the backend
+            # has the requested model loaded. See _preload_imagies() docstring
             # for why — without this, LiteLLM's image-gen retry+fallback
             # chain races the model-swap window and the caller gets HTTP 200
             # + empty data instead of a real image. This is the only group
             # where we pre-warm — other groups (talkies/vllm/llamacpp) own
             # their own load lifecycles via lazy spawn + idle TTL and don't
             # need an explicit ack-wait here.
-            sdcpp_target = _sdcpp_key_for(model, group)
-            if sdcpp_target is not None:
-                base_url, model_key = sdcpp_target
-                await _preload_sdcpp(base_url, model_key, model)
+            imagies_url = _imagies_url_for(model, group)
+            if imagies_url is not None:
+                await _preload_imagies(imagies_url, model)
 
             logger.warning("[resource_manager] done for model=%s", model)
             return data

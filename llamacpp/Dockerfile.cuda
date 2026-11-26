@@ -8,7 +8,7 @@
 # restarting the subprocess. Idle TTL kills the subprocess after
 # LLAMACPP_WRAP_MODEL_TTL seconds without traffic; LiteLLM resource_manager
 # can also unload via DELETE /api/ps/{model_id} to free VRAM for other CUDA
-# services (ollama / sdcpp / talkies / vllm).
+# services (ollama / imagies / talkies / vllm).
 #
 # Models served are declared in models.json (mounted or baked).
 

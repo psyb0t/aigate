@@ -61,14 +61,14 @@ IMAGE_PATTERNS = [
     re.compile(r"^hf-sd-"),
     re.compile(r"^openai-dall-e-"),
     re.compile(r"^openai-gpt-image-"),
-    re.compile(r"^local-sdcpp-"),
+    re.compile(r"^local-imagies-"),
 ]
 
 # Local models first, like TTS_DEFAULT_ORDER: a hosted default breaks every
 # call when the provider drops the model.
 IMAGE_DEFAULT_ORDER = [
-    "local-sdcpp-cuda-flux-schnell",
-    "local-sdcpp-cpu-sd-turbo",
+    "local-imagies-cuda-flux-schnell",
+    "local-imagies-cpu-sd-turbo",
     "hf-flux-schnell",
     "openai-dall-e-3",
 ]
@@ -906,8 +906,8 @@ async def speech(request: StarletteRequest) -> Response:
 
 OLLAMA_CUDA_URL = os.environ.get("OLLAMA_CUDA_URL", "http://ollama-cuda:11434")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://ollama:11434")
-SDCPP_CUDA_URL = os.environ.get("SDCPP_CUDA_URL", "http://sdcpp-cuda:7234")
-SDCPP_URL = os.environ.get("SDCPP_URL", "http://sdcpp:7234")
+IMAGIES_CUDA_URL = os.environ.get("IMAGIES_CUDA_URL", "http://imagies-cuda:7234")
+IMAGIES_URL = os.environ.get("IMAGIES_URL", "http://imagies:7234")
 VLLM_CUDA_URL = os.environ.get("VLLM_CUDA_URL", "http://vllm-cuda:8000")
 VLLM_URL = os.environ.get("VLLM_URL", "http://vllm:8000")
 LLAMACPP_CUDA_URL = os.environ.get("LLAMACPP_CUDA_URL", "http://llamacpp-cuda:8000")
@@ -924,7 +924,7 @@ AIGATE_TOKEN = os.environ.get("AIGATE_TOKEN", "")
 PREDICTALOT_AUTH_TOKEN = os.environ.get("PREDICTALOT_AUTH_TOKEN", "")
 DECIDEALOT_AUTH_TOKEN = os.environ.get("DECIDEALOT_AUTH_TOKEN", "")
 MODELS_UNLOAD_PATH = "/v1/models/unload"
-_SDCPP_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
+_IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 
 
 def _bearer_headers() -> dict:
@@ -952,12 +952,10 @@ async def _unload_ollama(client: httpx.AsyncClient, base: str) -> dict:
         return {"status": "error", "error": str(exc)}
 
 
-async def _unload_sdcpp(client: httpx.AsyncClient, base: str) -> dict:
-    """Unload Imagies' sdcpp engine, with support for an older wrapper."""
+async def _unload_imagies(client: httpx.AsyncClient, base: str) -> dict:
+    """Unload the model from Imagies' generation engine."""
     try:
-        r = await client.delete(f"{base}{_SDCPP_MODEL_PATH}")
-        if r.status_code in (404, 405):
-            r = await client.post(f"{base}/sdcpp/v1/unload")
+        r = await client.delete(f"{base}{_IMAGIES_MODEL_PATH}")
         return {"status": "ok" if r.is_success else "error", "http": r.status_code}
     except Exception as exc:
         return {"status": "error", "error": str(exc)}
@@ -1074,7 +1072,7 @@ async def _unload_decidealot(client: httpx.AsyncClient, base: str) -> dict:
 # Per-hardware-class fan-out plan. (label, url, unload_fn).
 _UNLOAD_PLAN_CUDA = [
     ("ollama-cuda", OLLAMA_CUDA_URL, _unload_ollama),
-    ("sdcpp-cuda", SDCPP_CUDA_URL, _unload_sdcpp),
+    ("imagies-cuda", IMAGIES_CUDA_URL, _unload_imagies),
     ("talkies-cuda", TALKIES_CUDA_URL, _unload_talkies_cuda),
     ("vllm-cuda", VLLM_CUDA_URL, _unload_api_ps),
     ("llamacpp-cuda", LLAMACPP_CUDA_URL, _unload_api_ps),
@@ -1085,7 +1083,7 @@ _UNLOAD_PLAN_CUDA = [
 ]
 _UNLOAD_PLAN_CPU = [
     ("ollama", OLLAMA_URL, _unload_ollama),
-    ("sdcpp", SDCPP_URL, _unload_sdcpp),
+    ("imagies", IMAGIES_URL, _unload_imagies),
     ("talkies", TALKIES_URL, _unload_talkies_cpu),
     ("vllm", VLLM_URL, _unload_api_ps),
     ("llamacpp", LLAMACPP_URL, _unload_api_ps),
@@ -1117,7 +1115,7 @@ async def _run_unload_plan(plan: list) -> dict:
 async def unload_cuda(_request: StarletteRequest) -> JSONResponse:
     """Evict every model / engine loaded on any CUDA service.
 
-    Fans out concurrently to ollama-cuda, sdcpp-cuda, talkies-cuda,
+    Fans out concurrently to ollama-cuda, imagies-cuda, talkies-cuda,
     vllm-cuda, llamacpp-cuda, audiolla-cuda, flickies-cuda,
     predictalot-cuda, decidealot-cuda. Returns a per-service outcome
     map. Services with an empty URL env are skipped. Per-service errors

@@ -1160,9 +1160,9 @@ services:
 
   # ── Imagies (local image generation through stable-diffusion.cpp) ────────────────────────
 
-  sdcpp:
+  imagies:
     logging: *docker-logging
-    profiles: ["sdcpp"]
+    profiles: ["imagies"]
     image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
@@ -1173,21 +1173,21 @@ services:
     stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
-      sdcpp-pull:
+      imagies-pull:
         condition: service_completed_successfully
-    mem_limit: ${SDCPP_MEM_LIMIT:-12g}
-    memswap_limit: ${SDCPP_MEMSWAP_LIMIT:-24g}
-    cpus: ${SDCPP_CPUS:-4.0}
+    mem_limit: ${IMAGIES_MEM_LIMIT:-12g}
+    memswap_limit: ${IMAGIES_MEMSWAP_LIMIT:-24g}
+    cpus: ${IMAGIES_CPUS:-4.0}
     environment:
       HTTP_SERVER_WRITETIMEOUT: "15m"
-      MODEL_PREFIX: "local-sdcpp-cpu-"
+      MODEL_PREFIX: "local-imagies-cpu-"
       EXTRA_ARGS: "-t,-1"
-      IDLE_TIMEOUT: ${SDCPP_IDLE_TIMEOUT:-5m}
-      LOAD_TIMEOUT: ${SDCPP_LOAD_TIMEOUT:-10m}
-      VERBOSE: ${SDCPP_VERBOSE:-false}
-      LOG_LEVEL: ${SDCPP_LOG_LEVEL:-info}
+      IDLE_TIMEOUT: ${IMAGIES_IDLE_TIMEOUT:-5m}
+      LOAD_TIMEOUT: ${IMAGIES_LOAD_TIMEOUT:-10m}
+      VERBOSE: ${IMAGIES_VERBOSE:-false}
+      LOG_LEVEL: ${IMAGIES_LOG_LEVEL:-info}
     volumes:
-      - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation:ro
+      - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:7234/healthz', timeout=3).close()"]
       interval: 30s
@@ -1199,9 +1199,9 @@ services:
     networks:
       - aigate-internal
 
-  sdcpp-cuda:
+  imagies-cuda:
     logging: *docker-logging
-    profiles: ["sdcpp-cuda"]
+    profiles: ["imagies-cuda"]
     image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
@@ -1212,21 +1212,21 @@ services:
     stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
-      sdcpp-cuda-pull:
+      imagies-cuda-pull:
         condition: service_completed_successfully
-    mem_limit: ${SDCPP_CUDA_MEM_LIMIT:-12g}
-    memswap_limit: ${SDCPP_CUDA_MEMSWAP_LIMIT:-24g}
-    cpus: ${SDCPP_CUDA_CPUS:-4.0}
+    mem_limit: ${IMAGIES_CUDA_MEM_LIMIT:-12g}
+    memswap_limit: ${IMAGIES_CUDA_MEMSWAP_LIMIT:-24g}
+    cpus: ${IMAGIES_CUDA_CPUS:-4.0}
     environment:
       HTTP_SERVER_WRITETIMEOUT: "15m"
-      MODEL_PREFIX: "local-sdcpp-cuda-"
+      MODEL_PREFIX: "local-imagies-cuda-"
       EXTRA_ARGS: "--clip-on-cpu,--diffusion-fa"
-      IDLE_TIMEOUT: ${SDCPP_CUDA_IDLE_TIMEOUT:-5m}
-      LOAD_TIMEOUT: ${SDCPP_CUDA_LOAD_TIMEOUT:-10m}
-      VERBOSE: ${SDCPP_CUDA_VERBOSE:-false}
-      LOG_LEVEL: ${SDCPP_CUDA_LOG_LEVEL:-info}
+      IDLE_TIMEOUT: ${IMAGIES_CUDA_IDLE_TIMEOUT:-5m}
+      LOAD_TIMEOUT: ${IMAGIES_CUDA_LOAD_TIMEOUT:-10m}
+      VERBOSE: ${IMAGIES_CUDA_VERBOSE:-false}
+      LOG_LEVEL: ${IMAGIES_CUDA_LOG_LEVEL:-info}
     volumes:
-      - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation:ro
+      - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
     deploy:
       resources:
         reservations:
@@ -1246,7 +1246,7 @@ services:
       - aigate-internal
 
 
-  sdcpp-pull:
+  imagies-pull:
     <<: &imagies-weight-pull
       logging: *docker-logging
       restart: "no"
@@ -1257,22 +1257,22 @@ services:
       cap_drop: [ALL]
       security_opt:
         - no-new-privileges:true
-      mem_limit: ${SDCPP_PULL_MEM_LIMIT:-1g}
-      memswap_limit: ${SDCPP_PULL_MEMSWAP_LIMIT:-2g}
-      cpus: ${SDCPP_PULL_CPUS:-2.0}
+      mem_limit: ${IMAGIES_PULL_MEM_LIMIT:-1g}
+      memswap_limit: ${IMAGIES_PULL_MEMSWAP_LIMIT:-2g}
+      cpus: ${IMAGIES_PULL_CPUS:-2.0}
       pids_limit: 128
       entrypoint: ["python", "-m", "imagies.models"]
       volumes:
-        - ${DATA_DIR_IMAGIES:-${DATA_DIR_SDCPP:-${DATA_DIR:-.data}/imagies}}:/data/models/generation
+        - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation
       networks:
         - aigate-public
-    profiles: ["sdcpp"]
+    profiles: ["imagies"]
     image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
     command: ["generation-cpu"]
 
-  sdcpp-cuda-pull:
+  imagies-cuda-pull:
     <<: *imagies-weight-pull
-    profiles: ["sdcpp-cuda"]
+    profiles: ["imagies-cuda"]
     image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
     command: ["generation-cuda"]
     environment:
@@ -1672,7 +1672,7 @@ services:
       # Bearer token used by /v1/unload/{cuda,cpu} to authenticate
       # against downstream services that gate their APIs (audiolla +
       # flickies both default to AIGATE_TOKEN if no service-specific
-      # token is set). Other unload endpoints (ollama / sdcpp / talkies
+      # token is set). Other unload endpoints (ollama / imagies / talkies
       # / vllm / llamacpp) are on-network with no auth wall.
       AIGATE_TOKEN: ${AIGATE_TOKEN}
       # predictalot and decidealot check their own tokens on
@@ -2490,7 +2490,7 @@ configs:
           # a plain HTTP endpoint for operators / oncall / scripts.
           # Not LiteLLM-routable (LiteLLM only understands chat / audio /
           # images) so nginx routes these directly at mcp. Longer timeout
-          # since some upstream unload calls (ollama, sdcpp) can take a
+          # since some upstream unload calls (ollama, imagies) can take a
           # few seconds to fully release VRAM.
           location ~ ^/v1/unload(/(cuda|cpu))?$ {
               proxy_pass http://mcp_backend;

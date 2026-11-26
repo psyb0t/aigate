@@ -1,7 +1,7 @@
 # vllm CPU — text LLMs and embeddings served via supervised `vllm serve`
 # (vllm-openai-cpu base). Only one model is resident in RAM at a time — the
 # wrapper restarts vllm-serve when switching. The LiteLLM resource_manager
-# evicts vllm whenever a competing CPU job (ollama / sdcpp / talkies-cpu)
+# evicts vllm whenever a competing CPU job (ollama / imagies / talkies-cpu)
 # arrives.
 
 # ── BGE-M3 (multilingual embeddings, 8192 ctx) ───────────────────────────

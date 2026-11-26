@@ -651,7 +651,7 @@ test_llamacpp_cuda_pdf_dpi_negative_one() {
 # value is at or above the floor (16384), (c) the value is a multiple of
 # 1024. Doesn't pin a specific exact value — that depends on real-time
 # free VRAM/RAM at the moment of spawn (other CUDA tenants, container
-# mem-limit, current talkies/sdcpp load state).
+# mem-limit, current talkies/imagies load state).
 #
 # Uses `docker logs` against the wrapper container, so this test is only
 # meaningful when the runner has docker socket access to the live stack.

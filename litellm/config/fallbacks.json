@@ -640,50 +640,50 @@
     ]
   },
   {
-    "local-sdcpp-cuda-flux-schnell": [
-      "local-sdcpp-cpu-sd-turbo",
+    "local-imagies-cuda-flux-schnell": [
+      "local-imagies-cpu-sd-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cuda-sdxl-lightning": [
-      "local-sdcpp-cpu-sdxl-turbo",
+    "local-imagies-cuda-sdxl-lightning": [
+      "local-imagies-cpu-sdxl-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cuda-sdxl-turbo": [
-      "local-sdcpp-cpu-sdxl-turbo",
+    "local-imagies-cuda-sdxl-turbo": [
+      "local-imagies-cpu-sdxl-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cuda-sd-turbo": [
-      "local-sdcpp-cpu-sd-turbo",
+    "local-imagies-cuda-sd-turbo": [
+      "local-imagies-cpu-sd-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cuda-juggernaut-xi": [
-      "local-sdcpp-cpu-sdxl-turbo",
+    "local-imagies-cuda-juggernaut-xi": [
+      "local-imagies-cpu-sdxl-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cpu-sd-turbo": [
-      "local-sdcpp-cuda-sd-turbo",
+    "local-imagies-cpu-sd-turbo": [
+      "local-imagies-cuda-sd-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
   },
   {
-    "local-sdcpp-cpu-sdxl-turbo": [
-      "local-sdcpp-cuda-sdxl-turbo",
+    "local-imagies-cpu-sdxl-turbo": [
+      "local-imagies-cuda-sdxl-turbo",
       "hf-flux-schnell",
       "openai-dall-e-3"
     ]
@@ -819,22 +819,22 @@
     "openai-dall-e-3": [
       "openai-gpt-image-1",
       "hf-flux-schnell",
-      "local-sdcpp-cuda-flux-schnell",
-      "local-sdcpp-cpu-sd-turbo"
+      "local-imagies-cuda-flux-schnell",
+      "local-imagies-cpu-sd-turbo"
     ]
   },
   {
     "openai-gpt-image-1": [
       "openai-dall-e-3",
       "hf-flux-schnell",
-      "local-sdcpp-cuda-flux-schnell",
-      "local-sdcpp-cpu-sd-turbo"
+      "local-imagies-cuda-flux-schnell",
+      "local-imagies-cpu-sd-turbo"
     ]
   },
   {
     "hf-flux-schnell": [
-      "local-sdcpp-cuda-flux-schnell",
-      "local-sdcpp-cpu-sd-turbo",
+      "local-imagies-cuda-flux-schnell",
+      "local-imagies-cpu-sd-turbo",
       "openai-dall-e-3",
       "openai-gpt-image-1"
     ]
