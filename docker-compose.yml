@@ -1733,7 +1733,7 @@ services:
   librechat:
     logging: *docker-logging
     profiles: ["librechat"]
-    image: ghcr.io/danny-avila/librechat:v0.8.4
+    image: ghcr.io/librechat-ai/librechat:v0.8.9
     restart: unless-stopped
     mem_limit: ${LIBRECHAT_MEM_LIMIT:-512m}
     memswap_limit: ${LIBRECHAT_MEMSWAP_LIMIT:-1g}
@@ -1759,6 +1759,9 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-${AIGATE_TOKEN}}
       LIBRECHAT_TITLE_MODEL: ${LIBRECHAT_TITLE_MODEL:-groq-gpt-oss-120b}
       CONFIG_PATH: /app/librechat.yaml
+      # One LibreChat replica and no shared stream store: tell the scheduler (scheduled
+      # chats, v0.8.9) that this process is the only one, or it refuses to start.
+      SCHEDULES_SINGLE_PROCESS: "true"
     volumes:
       - ./librechat/librechat.yaml:/app/librechat.yaml:ro
       - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/uploads:/app/client/public/images

@@ -1,6 +1,12 @@
-version: 1.2.1
+version: 1.3.19
 
 cache: true
+
+# nginx strips the /librechat prefix before proxying, and LibreChat (v0.8.9) checks image
+# requests against the base path of DOMAIN_SERVER, so with secure image links on every
+# /librechat/images/... request is refused with 403. Keep the previous behaviour: uploads are
+# served as static files under unguessable names.
+secureImageLinks: false
 
 endpoints:
   custom:

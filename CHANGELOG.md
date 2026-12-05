@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Update LibreChat from v0.8.4 to v0.8.9. The image now comes from `ghcr.io/librechat-ai/librechat`; the old `ghcr.io/danny-avila/librechat` namespace has no build after v0.8.8-rc4. The config file moves to schema `1.3.19`.
+- Set `secureImageLinks: false` for LibreChat. Nginx strips the `/librechat` prefix, so v0.8.9 otherwise answers every uploaded image with 403.
+- Set `SCHEDULES_SINGLE_PROCESS=true` on the LibreChat service so its scheduler starts on this single-replica setup.
+- Existing LibreChat installs: back up MongoDB and run LibreChat's index migration once after the update. See the [LibreChat upgrade steps](https://psyb0t.github.io/aigate/services/librechat/#upgrade-an-existing-install-from-v084). New installs need no extra step.
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
 
 ## [v14.0.0] (2026-11-26)
