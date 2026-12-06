@@ -20,7 +20,7 @@ See [mcp-tools.md](../mcp-tools.md#mcp_tools-auto-enabled-with-imagettssearch-pr
 
 | Variable               | Default  | Description                          |
 | ---------------------- | -------- | ------------------------------------ |
-| `MCP_TOOLS_AUTH_TOKEN`  | Unset | Bearer token for MCP auth (required) |
+| `MCP_TOOLS_AUTH_TOKEN`  | `AIGATE_TOKEN` | Bearer token for MCP auth. Set it to scope MCP access separately |
 | `MCP_MEM_LIMIT`        | `256m`   | Container memory limit               |
 | `MCP_MEMSWAP_LIMIT`    | `512m`   | Container memory + swap limit        |
 | `MCP_CPUS`             | `0.5`    | CPU limit                            |

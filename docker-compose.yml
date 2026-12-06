@@ -116,7 +116,10 @@ services:
       # MCP bearer tokens for downstream aigate-owned services. LiteLLM's MCP
       # client resolves `os.environ/X` against THIS container's env, not the
       # downstream service's, so the same AIGATE_TOKEN fallback chain has to
-      # be repeated here.
+      # be repeated here. MCP_TOOLS_AUTH_TOKEN is the bearer for the `mcp`
+      # service (litellm/config/mcp/mcp.yaml); without it here LiteLLM has no
+      # credential for that server on a default `.env` and lists no tools.
+      MCP_TOOLS_AUTH_TOKEN: ${MCP_TOOLS_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security}}
       PREDICTALOT_AUTH_TOKEN: ${PREDICTALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-predictalot}}
       AUDIOLLA_AUTH_TOKEN: ${AUDIOLLA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-audiolla}}
       FLICKIES_AUTH_TOKEN: ${FLICKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-flickies}}
@@ -1716,6 +1719,14 @@ services:
     mem_limit: ${LIBRECHAT_MONGO_MEM_LIMIT:-512m}
     memswap_limit: ${LIBRECHAT_MONGO_MEMSWAP_LIMIT:-1g}
     cpus: ${LIBRECHAT_MONGO_CPUS:-0.5}
+    # MongoDB's recommended open-files limit. Docker under systemd can start
+    # containers with a soft limit of 1024; LibreChat v0.8.9 leaves mongod with
+    # about 650 open files after a first start (76 collections), and mongod
+    # crashes with a segmentation fault once it runs out.
+    ulimits:
+      nofile:
+        soft: 64000
+        hard: 64000
     command: mongod --noauth
     volumes:
       - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/mongodb:/data/db
@@ -1730,14 +1741,36 @@ services:
     networks:
       - aigate-internal
 
+  # Docker creates the uploads bind-mount directory as root, and LibreChat runs
+  # as uid 1000 (node): hand the directory over before LibreChat starts, or
+  # every image upload fails with EACCES.
+  librechat-init:
+    logging: *docker-logging
+    profiles: ["librechat"]
+    image: alpine:3.21
+    restart: "no"
+    command: sh -c "chown -R 1000:1000 /uploads"
+    volumes:
+      - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/uploads:/uploads
+
   librechat:
     logging: *docker-logging
     profiles: ["librechat"]
-    image: ghcr.io/danny-avila/librechat:v0.8.4
+    image: ghcr.io/librechat-ai/librechat:v0.8.9
     restart: unless-stopped
     mem_limit: ${LIBRECHAT_MEM_LIMIT:-512m}
     memswap_limit: ${LIBRECHAT_MEMSWAP_LIMIT:-1g}
     cpus: ${LIBRECHAT_CPUS:-1.0}
+    # LibreChat expands ${VAR} in librechat.yaml only for a few fields (apiKey,
+    # baseURL, headers), not for titleModel, so "${LIBRECHAT_TITLE_MODEL}" went
+    # to LiteLLM as that literal string and titles were never generated. Fill it
+    # in here and start LibreChat on the resulting file.
+    command:
+      - sh
+      - -c
+      - |
+        sed "s|\$${LIBRECHAT_TITLE_MODEL}|$$LIBRECHAT_TITLE_MODEL|g" /app/librechat.yaml > /tmp/librechat.yaml
+        CONFIG_PATH=/tmp/librechat.yaml exec npm run backend
     environment:
       MONGO_URI: mongodb://librechat-mongodb:27017/librechat
       DOMAIN_CLIENT: ${LIBRECHAT_DOMAIN_CLIENT:-http://librechat:3080/librechat}
@@ -1759,10 +1792,15 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-${AIGATE_TOKEN}}
       LIBRECHAT_TITLE_MODEL: ${LIBRECHAT_TITLE_MODEL:-groq-gpt-oss-120b}
       CONFIG_PATH: /app/librechat.yaml
+      # One LibreChat replica and no shared stream store: tell the scheduler (scheduled
+      # chats, v0.8.9) that this process is the only one, or it refuses to start.
+      SCHEDULES_SINGLE_PROCESS: "true"
     volumes:
       - ./librechat/librechat.yaml:/app/librechat.yaml:ro
       - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/uploads:/app/client/public/images
     depends_on:
+      librechat-init:
+        condition: service_completed_successfully
       librechat-mongodb:
         condition: service_healthy
       litellm:
