@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Fix LibreChat image uploads on a fresh install. Docker created the `uploads` directory as root and LibreChat (uid 1000) could not write to it; a `librechat-init` container now hands the directory over before LibreChat starts.
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
 
 ## [v14.0.0] (2026-11-26)
