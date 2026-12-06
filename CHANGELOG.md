@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Pass `MCP_TOOLS_AUTH_TOKEN` to LiteLLM with the same `AIGATE_TOKEN` fallback the `mcp` service uses. With the variable unset in `.env`, LiteLLM had no credential for the `mcp` server and its tools were missing from `/mcp/`.
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
 
 ## [v14.0.0] (2026-11-26)

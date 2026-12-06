@@ -116,7 +116,10 @@ services:
       # MCP bearer tokens for downstream aigate-owned services. LiteLLM's MCP
       # client resolves `os.environ/X` against THIS container's env, not the
       # downstream service's, so the same AIGATE_TOKEN fallback chain has to
-      # be repeated here.
+      # be repeated here. MCP_TOOLS_AUTH_TOKEN is the bearer for the `mcp`
+      # service (litellm/config/mcp/mcp.yaml); without it here LiteLLM has no
+      # credential for that server on a default `.env` and lists no tools.
+      MCP_TOOLS_AUTH_TOKEN: ${MCP_TOOLS_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security}}
       PREDICTALOT_AUTH_TOKEN: ${PREDICTALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-predictalot}}
       AUDIOLLA_AUTH_TOKEN: ${AUDIOLLA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-audiolla}}
       FLICKIES_AUTH_TOKEN: ${FLICKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-flickies}}
