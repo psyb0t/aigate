@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Fix LibreChat conversation titles. `LIBRECHAT_TITLE_MODEL` now reaches `titleModel`; LibreChat sent the placeholder `${LIBRECHAT_TITLE_MODEL}` to LiteLLM as the model name, so new chats stayed "New Chat".
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
 
 ## [v14.0.0] (2026-11-26)

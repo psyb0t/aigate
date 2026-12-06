@@ -1738,6 +1738,16 @@ services:
     mem_limit: ${LIBRECHAT_MEM_LIMIT:-512m}
     memswap_limit: ${LIBRECHAT_MEMSWAP_LIMIT:-1g}
     cpus: ${LIBRECHAT_CPUS:-1.0}
+    # LibreChat expands ${VAR} in librechat.yaml only for a few fields (apiKey,
+    # baseURL, headers), not for titleModel, so "${LIBRECHAT_TITLE_MODEL}" went
+    # to LiteLLM as that literal string and titles were never generated. Fill it
+    # in here and start LibreChat on the resulting file.
+    command:
+      - sh
+      - -c
+      - |
+        sed "s|\$${LIBRECHAT_TITLE_MODEL}|$$LIBRECHAT_TITLE_MODEL|g" /app/librechat.yaml > /tmp/librechat.yaml
+        CONFIG_PATH=/tmp/librechat.yaml exec npm run backend
     environment:
       MONGO_URI: mongodb://librechat-mongodb:27017/librechat
       DOMAIN_CLIENT: ${LIBRECHAT_DOMAIN_CLIENT:-http://librechat:3080/librechat}
