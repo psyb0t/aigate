@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 - Raise the open-files limit of LibreChat's MongoDB container to 64000. LibreChat v0.8.9 keeps about three times as many files open as v0.8.4, and where Docker starts containers with a soft limit of 1024 MongoDB could crash with a segmentation fault while LibreChat built its indexes.
 - Pass `MCP_TOOLS_AUTH_TOKEN` to LiteLLM with the same `AIGATE_TOKEN` fallback the `mcp` service uses. With the variable unset in `.env`, LiteLLM had no credential for the `mcp` server and its tools were missing from `/mcp/`.
 - Fix LibreChat image uploads on a fresh install. Docker created the `uploads` directory as root and LibreChat (uid 1000) could not write to it; a `librechat-init` container now hands the directory over before LibreChat starts.
+- Fix LibreChat conversation titles. `LIBRECHAT_TITLE_MODEL` now reaches `titleModel`; LibreChat sent the placeholder `${LIBRECHAT_TITLE_MODEL}` to LiteLLM as the model name, so new chats stayed "New Chat".
 - Existing LibreChat installs: back up MongoDB and run LibreChat's index migration once after the update. See the [LibreChat upgrade steps](https://psyb0t.github.io/aigate/services/librechat/#upgrade-an-existing-install-from-v084). New installs need no extra step.
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
 
