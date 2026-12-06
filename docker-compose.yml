@@ -1716,6 +1716,14 @@ services:
     mem_limit: ${LIBRECHAT_MONGO_MEM_LIMIT:-512m}
     memswap_limit: ${LIBRECHAT_MONGO_MEMSWAP_LIMIT:-1g}
     cpus: ${LIBRECHAT_MONGO_CPUS:-0.5}
+    # MongoDB's recommended open-files limit. Docker under systemd can start
+    # containers with a soft limit of 1024; LibreChat v0.8.9 leaves mongod with
+    # about 650 open files after a first start (76 collections), and mongod
+    # crashes with a segmentation fault once it runs out.
+    ulimits:
+      nofile:
+        soft: 64000
+        hard: 64000
     command: mongod --noauth
     volumes:
       - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/mongodb:/data/db

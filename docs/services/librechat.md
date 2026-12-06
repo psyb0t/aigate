@@ -15,10 +15,11 @@ LibreChat has its own email/password authentication, no basic auth (SPAs and bas
 
 Aigate pins LibreChat `v0.8.9` from `ghcr.io/librechat-ai/librechat`. The project moved its images there: the older `ghcr.io/danny-avila/librechat` namespace has no build after `v0.8.8-rc4`.
 
-Two settings in this stack follow from how LibreChat runs behind the gateway:
+Three settings in this stack follow from how LibreChat runs here:
 
 - `secureImageLinks: false` in `librechat/librechat.yaml`. Nginx strips the `/librechat` prefix before it proxies, and LibreChat checks image requests against the base path of `DOMAIN_SERVER`. With secure image links on, every `/librechat/images/...` request is refused with 403. With the setting off, uploads are served as static files under unguessable names, as in earlier versions.
 - `SCHEDULES_SINGLE_PROCESS=true` on the `librechat` service. Aigate runs one LibreChat replica and no shared stream store, and LibreChat refuses to arm its scheduler (scheduled chats) unless the deployment says so.
+- An open-files limit of 64000 on the `librechat-mongodb` service (`ulimits.nofile`, MongoDB's recommended value). LibreChat v0.8.9 creates 76 collections on its first start where v0.8.4 created 29, which leaves MongoDB with about 650 open files instead of about 215. Where Docker starts containers with a soft limit of 1024, MongoDB runs out of file descriptors during index builds and goes down with a segmentation fault.
 
 ### Upgrade an existing install from v0.8.4
 
