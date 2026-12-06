@@ -1741,6 +1741,18 @@ services:
     networks:
       - aigate-internal
 
+  # Docker creates the uploads bind-mount directory as root, and LibreChat runs
+  # as uid 1000 (node): hand the directory over before LibreChat starts, or
+  # every image upload fails with EACCES.
+  librechat-init:
+    logging: *docker-logging
+    profiles: ["librechat"]
+    image: alpine:3.21
+    restart: "no"
+    command: sh -c "chown -R 1000:1000 /uploads"
+    volumes:
+      - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/uploads:/uploads
+
   librechat:
     logging: *docker-logging
     profiles: ["librechat"]
@@ -1777,6 +1789,8 @@ services:
       - ./librechat/librechat.yaml:/app/librechat.yaml:ro
       - ${DATA_DIR_LIBRECHAT:-${DATA_DIR:-.data}/librechat}/uploads:/app/client/public/images
     depends_on:
+      librechat-init:
+        condition: service_completed_successfully
       librechat-mongodb:
         condition: service_healthy
       litellm:
