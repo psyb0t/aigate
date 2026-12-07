@@ -19,13 +19,15 @@
 FROM ghcr.io/berriai/litellm:v1.104.8@sha256:6cc08e60be3e4ebf0cfb41ef23aed97e9ba4f61702d1e95e533f47ee6d67865f AS base
 
 # ── Extra Python packages ────────────────────────────────────────────────────
-# The upstream image has no pip or uv. uv is copied in for this one install
-# and removed afterwards. Both pins are older than the seven-day age gate.
-COPY --from=ghcr.io/astral-sh/uv:0.12.17@sha256:10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc /uv /tmp/uv
-COPY requirements-extra.txt /tmp/requirements-extra.txt
-RUN /tmp/uv pip install --python /app/.venv/bin/python --no-cache --require-hashes \
-        -r /tmp/requirements-extra.txt \
-    && rm /tmp/uv /tmp/requirements-extra.txt
+# The upstream image has no pip or uv. uv and the requirements file are
+# bind-mounted for this one install only, so nothing is left in the image and
+# nothing has to be deleted afterwards (a non-root build user cannot remove
+# root-owned files from the sticky /tmp). Both pins are older than the
+# seven-day age gate.
+RUN --mount=type=bind,from=ghcr.io/astral-sh/uv:0.12.17@sha256:10787c682e4184e4f290de1171fd4703dc63de99221f10fe1c99002ce7fa9acc,source=/uv,target=/tmp/uv \
+    --mount=type=bind,source=requirements-extra.txt,target=/tmp/requirements-extra.txt \
+    /tmp/uv pip install --python /app/.venv/bin/python --no-cache --require-hashes \
+        -r /tmp/requirements-extra.txt
 
 # ── Custom callbacks ─────────────────────────────────────────────────────────
 COPY callbacks/ /app/callbacks/
