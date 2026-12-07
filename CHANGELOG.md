@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 - Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
+- Update LiteLLM to v1.112.2 (digest-pinned). It fixes GHSA-mr5r-2ffj-28wp (high: the Gemini managed-agents routes let any key holder send proxy requests to arbitrary hosts) and the advisories fixed since v1.104.8. The image now runs as uid 65532.
+- Install LiteLLM's extra Python packages through build-time mounts, so the image builds on the non-root base.
+- Raise the default LiteLLM memory limit to 8g (12g with swap). From v1.111.0 each worker needs about 1 GB.
+
+### Upgrade
+
+- If `.env` sets `LITELLM_MEM_LIMIT` below about 1.5 GB per worker (`LITELLM_WORKERS`, 4 by default), raise it before you rebuild, or the proxy is OOM-killed on start.
+- The first start applies LiteLLM's new database migrations (76 on a v1.104.0 database). Back up Postgres first.
 
 ## [v14.0.0] (2026-11-26)
 
