@@ -44,8 +44,28 @@ class RedisCoordinationTest(unittest.TestCase):
                     with self.assertRaises(redis.exceptions.NoPermissionError):
                         subscriber.get_message(timeout=3)
 
+    def test_native_store_keys_and_commands_are_allowed(self):
+        # LiteLLM v1.111+ keeps budgets, rate limits, cooldowns and router usage in
+        # native Redis stores whose keys are not namespaced, and runs Lua scripts
+        # that call INCRBY. Refused writes fall back to per-worker memory silently.
+        for key in (
+            "spend:key:unit-test",
+            "{api_key:unit-test}:tokens",
+            "{model_per_key:unit-test:m}:tokens",
+            "deployment:unit-test:cooldown",
+            "global_router:unit-test:m:rpm:00-00",
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(self.client.incrby(key, 2), 2)
+                self.client.delete(key)
+        script = "return redis.call('INCRBY', KEYS[1], ARGV[1])"
+        self.assertEqual(self.client.eval(script, 1, "{api_key:unit-test}:lua", 3), 3)
+        self.client.delete("{api_key:unit-test}:lua")
+        self.assertEqual(len(self.client.time()), 2)
+        self.assertIn("redis_version", self.client.info("server"))
+
     def test_admin_and_queue_access_remain_denied(self):
-        for command in (("FLUSHALL",), ("ACL", "LIST"), ("SET", "asynq:test", "x")):
+        for command in (("FLUSHALL",), ("ACL", "LIST"), ("KEYS", "*"), ("SET", "asynq:test", "x"), ("GET", "proxq:test")):
             with self.subTest(command=command):
                 with self.assertRaises(redis.exceptions.NoPermissionError):
                     self.client.execute_command(*command)

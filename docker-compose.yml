@@ -2659,7 +2659,7 @@ configs:
     content: |
       user default off
       user proxq on >${REDIS_PASSWORD} ~asynq:* ~proxq:* &asynq:* +@all -@admin -flushall -flushdb -swapdb
-      user litellm on >${LITELLM_REDIS_PASSWORD:-${REDIS_PASSWORD}} ~aigate:hwlock:* ~aigate:cache:* resetchannels &aigate:cache:litellm_proxy.auth_cache_invalidation &aigate:cache:litellm_proxy.config_change -@all +ping +hello +select +client|setinfo +client|setname +get +set +del +mget +pexpire +expire +ttl +incr +incrbyfloat +multi +exec +discard +evalsha +script|load +publish +subscribe +unsubscribe
+      user litellm on >${LITELLM_REDIS_PASSWORD:-${REDIS_PASSWORD}} ~aigate:hwlock:* ~aigate:cache:* ~spend:* ~{* ~deployment:* ~global_router:* ~router:* ~router_* ~usage:* ~auth:* ~rate_limiter:* ~rate_limit* ~deployment_affinity:* ~sensitive_route:* ~litellm:* resetchannels &aigate:cache:litellm_proxy.auth_cache_invalidation &aigate:cache:litellm_proxy.config_change -@all +@read +@write +@scripting +@pubsub +@connection +@transaction -@admin -@dangerous +info +time +ping +hello +select +client|setinfo +client|setname
 
   proxq_config:
     content: |
