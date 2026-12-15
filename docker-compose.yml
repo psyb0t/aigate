@@ -984,7 +984,7 @@ services:
   talkies-cuda:
     logging: *docker-logging
     profiles: ["talkies-cuda"]
-    image: psyb0t/talkies:latest-cuda
+    image: ${TALKIES_CUDA_IMAGE:-psyb0t/talkies:latest-cuda}
     restart: unless-stopped
     # NeMo models load through host RAM before moving to the GPU. Measured
     # peak (anon): canary-1b-flash 7.4g, canary-qwen-2.5b 7.3g, parakeet 5.5g.

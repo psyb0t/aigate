@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## [v15.1.0] (2026-12-15)
+
+### Added
+
+- Select a local CUDA Talkies build with `TALKIES_CUDA_IMAGE`.
+- Enable VoxCPM2 through the CUDA Talkies model allowlist and use `instructions` to direct a cloned voice.
+
 ## [v15.0.0] (2026-12-15)
 
 ### Added

@@ -66,6 +66,25 @@ TALKIES_CUDA_MODEL_CONCURRENCY=index-tts-2.5=1,zonos3-mini=1
 
 Use the raw model IDs with `POST /talkies-cuda/v1/audio/speech`. Both models read custom WAV files from the existing Talkies voice directory. IndexTTS takes an optional second voice ID in `emotion_voice` or a text direction in `instructions`. ZONOS3 Mini takes `voice_controls`, such as `{"happy": 3, "pace": 1}`. The [Talkies model guide](https://psyb0t.github.io/docker-talkies/models/#expressive-cloning) lists the supported languages and controls.
 
+### VoxCPM2
+
+Use a Talkies CUDA image that includes `voxcpm2`. For a local image, set
+`TALKIES_CUDA_IMAGE` to its local tag. Add `voxcpm2` to the complete CUDA
+model allowlist. Allow at least 16 GiB of host RAM for the CUDA container so it can load the weights. This is separate from GPU memory. With only VoxCPM2 enabled, the settings are:
+
+```dotenv
+TALKIES_CUDA=1
+TALKIES_CUDA_ENABLED_MODELS=voxcpm2
+TALKIES_CUDA_MEM_LIMIT=16g
+TALKIES_CUDA_MODEL_CONCURRENCY=voxcpm2=1
+```
+
+Send `model: "voxcpm2"` with a custom voice WAV ID to
+`POST /talkies-cuda/v1/audio/speech`. Put the dialogue in `input` and the
+delivery in `instructions`, for example `Quiet, tense whisper. Slow and deliberate.`
+VoxCPM2 produces 48 kHz mono audio and stays loaded until it is unloaded or
+evicted. See the [Talkies prompting examples](https://psyb0t.github.io/docker-talkies/models/#expressive-cloning).
+
 ### Chatterbox Turbo emotion tags
 
 The tags are real tokens in the model's tokenizer, so only these 19 work.
@@ -202,6 +221,7 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 | `TALKIES_LOAD_TIMEOUT` / `TALKIES_CUDA_LOAD_TIMEOUT` | `5m` | Max wait for model load before the request errors |
 | `TALKIES_MAX_UPLOAD_BYTES` / `TALKIES_CUDA_MAX_UPLOAD_BYTES` | `104857600` | Max audio upload size (bytes) |
 | `TALKIES_LOG_LEVEL` / `TALKIES_CUDA_LOG_LEVEL` | `INFO` | Log level |
+| `TALKIES_CUDA_IMAGE` | `psyb0t/talkies:latest-cuda` | CUDA service image. Set this to use a local build. |
 | `TALKIES_CUDA_ENABLED_MODELS` | _empty_ | CUDA model allowlist. An empty value enables the default registry, excluding opt-in models. |
 | `TALKIES_PRELOAD` / `TALKIES_CUDA_PRELOAD` | _empty_ | Comma-separated model_ids to load at boot |
 | `TALKIES_VAD_CHUNK_THRESHOLD` / `TALKIES_CUDA_VAD_CHUNK_THRESHOLD` | `30` | Audio length (seconds) above which VAD chunking kicks in |
