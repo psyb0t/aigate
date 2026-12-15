@@ -3,7 +3,7 @@
 > Profile flags: `TALKIES=1` (CPU) / `TALKIES_CUDA=1` (NVIDIA GPU).
 > One container, both endpoints: `/v1/audio/transcriptions` and `/v1/audio/speech`.
 
-External image: [`psyb0t/talkies`](https://github.com/psyb0t/docker-talkies) (pinned to `v0.17.0` / `v0.17.0-cuda`). CPU image ships **13 models**, eleven ASR (`whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` via parakeet.cpp, the four English Sherpa-ONNX Zipformer variants `sherpa-zipformer-en-left-64` / `-left-128` / `-int8-left-64` / `-int8-left-128`, `vosk-small-en-us-0.15`, and two phoneme recognizers `wav2vec2-xlsr-53-espeak` and `zipa-ipa` that emit IPA phones with no lexicon) plus two TTS (`kokoro-82m` PyTorch and `kokoro-82m-nvidia` ONNXRuntime). CUDA image ships **22 models**, adds Parakeet-TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, the full Qwen3-TTS line (Base 0.6B + Base 1.7B + CustomVoice 0.6B + CustomVoice 1.7B + VoiceDesign 1.7B), and `chatterbox-turbo` (expressive English TTS with inline emotion tags). The Sherpa variants use the CUDA execution provider in the CUDA image; Kokoro stays CPU-bound in both images.
+External image: [`psyb0t/talkies`](https://github.com/psyb0t/docker-talkies) (`v0.17.0` for CPU, `latest-cuda` for CUDA). CPU image ships **13 models**, eleven ASR (`whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` via parakeet.cpp, the four English Sherpa-ONNX Zipformer variants `sherpa-zipformer-en-left-64` / `-left-128` / `-int8-left-64` / `-int8-left-128`, `vosk-small-en-us-0.15`, and two phoneme recognizers `wav2vec2-xlsr-53-espeak` and `zipa-ipa` that emit IPA phones with no lexicon) plus two TTS (`kokoro-82m` PyTorch and `kokoro-82m-nvidia` ONNXRuntime). The CUDA image adds Parakeet-TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, the full Qwen3-TTS line (Base 0.6B + Base 1.7B + CustomVoice 0.6B + CustomVoice 1.7B + VoiceDesign 1.7B), and `chatterbox-turbo` (expressive English TTS with inline emotion tags). The Sherpa variants use the CUDA execution provider in the CUDA image; Kokoro stays CPU-bound in both images.
 
 ## Direct API routes
 
@@ -53,6 +53,18 @@ The existing `/v1/audio/transcriptions`, `/v1/audio/speech`, and `/v1/audio/voic
 | `local-talkies-cuda-qwen3-tts-1.7b-custom` | Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice | Same 9 presets + `instructions=<emotion>` (`"happy"`, `"sad"`, …). |
 | `local-talkies-cuda-qwen3-tts-1.7b-design` | Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign | VoiceDesign mode. Pass `voice="design"` (sentinel) + `instructions=<natural-language description>` (e.g. `"a young energetic female voice"`). |
 | `local-talkies-cuda-chatterbox-turbo` | ResembleAI/chatterbox-turbo | Expressive English-only TTS, 24 kHz mono, buffered (no PCM streaming). Emotion and non-verbal sounds are written inline in `input` as bracketed tags. See below. `voice=builtin` (ships in the checkpoint) or a `.wav` under `${DATA_DIR_TALKIES}/custom-voices/`; unlike Qwen3 no reference transcript is needed, but the clip must be **longer than 5 seconds** or the request is rejected with a 400. `speed` is ignored. Every waveform carries Resemble AI's PerTh neural watermark by default; set `TALKIES_CHATTERBOX_WATERMARK=false` (talkies v0.16.0+) to emit clean audio. |
+
+### Opt-in expressive voice cloning
+
+These models require Talkies v0.21.0 or later. Set `TALKIES_CUDA_ENABLED_MODELS` to the complete list of Talkies models the CUDA service should serve. Add `index-tts-2.5`, `zonos3-mini`, or both. If you set a custom allowlist, set `TALKIES_CUDA_MODEL_CONCURRENCY` to contain only slugs from that list. For these two models alone:
+
+```dotenv
+TALKIES_CUDA=1
+TALKIES_CUDA_ENABLED_MODELS=index-tts-2.5,zonos3-mini
+TALKIES_CUDA_MODEL_CONCURRENCY=index-tts-2.5=1,zonos3-mini=1
+```
+
+Use the raw model IDs with `POST /talkies-cuda/v1/audio/speech`. Both models read custom WAV files from the existing Talkies voice directory. IndexTTS takes an optional second voice ID in `emotion_voice` or a text direction in `instructions`. ZONOS3 Mini takes `voice_controls`, such as `{"happy": 3, "pace": 1}`. The [Talkies model guide](https://psyb0t.github.io/docker-talkies/models/#expressive-cloning) lists the supported languages and controls.
 
 ### Chatterbox Turbo emotion tags
 
@@ -190,6 +202,7 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 | `TALKIES_LOAD_TIMEOUT` / `TALKIES_CUDA_LOAD_TIMEOUT` | `5m` | Max wait for model load before the request errors |
 | `TALKIES_MAX_UPLOAD_BYTES` / `TALKIES_CUDA_MAX_UPLOAD_BYTES` | `104857600` | Max audio upload size (bytes) |
 | `TALKIES_LOG_LEVEL` / `TALKIES_CUDA_LOG_LEVEL` | `INFO` | Log level |
+| `TALKIES_CUDA_ENABLED_MODELS` | _empty_ | CUDA model allowlist. An empty value enables the default registry, excluding opt-in models. |
 | `TALKIES_PRELOAD` / `TALKIES_CUDA_PRELOAD` | _empty_ | Comma-separated model_ids to load at boot |
 | `TALKIES_VAD_CHUNK_THRESHOLD` / `TALKIES_CUDA_VAD_CHUNK_THRESHOLD` | `30` | Audio length (seconds) above which VAD chunking kicks in |
 | `TALKIES_VAD_MAX_SPEECH` / `TALKIES_CUDA_VAD_MAX_SPEECH` | `28` | Max chunk length fed to a single forward pass |

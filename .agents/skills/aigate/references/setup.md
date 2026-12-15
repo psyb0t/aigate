@@ -16,7 +16,7 @@ make run-bg      # start detached
 # or: make run   # start in foreground with logs
 ```
 
-`make restart-audiolla` recreates only enabled Audiolla CPU/CUDA variants from their locally available pinned images. It does not rebuild or pull images and leaves other services running.
+`make restart-audiolla` recreates only enabled Audiolla CPU/CUDA variants from their locally available images. It does not rebuild or pull images and leaves other services running.
 
 `make run` / `make run-bg` regenerate `litellm/config.yaml` from fragments (only enabled providers + filtered fallback chains) and pre-flight-validate any file-path env vars (e.g. `MAILBOX_CONFIG`, `CLOUDFLARED_CONFIG`) actually exist before starting containers.
 

@@ -10,7 +10,11 @@ Self-hosted **video toolkit** REST + MCP API. Sibling of [audiolla](audiolla.md)
 
 **API contract:** every video endpoint takes a **JSON body**. The only multipart/raw-bytes route is `PUT /v1/files/{path}` for staging. Input is `file_path` (FILES_DIR-relative, after staging) XOR `file_url` (server fetches, subject to `FLICKIES_ALLOW_PRIVATE_FETCH`). Video-producing tools require **`output_path` XOR `output_url`** (`output_path` stages under `${DATA_DIR_FLICKIES}/files`, caller downloads via `GET /v1/files/<path>`; `output_url` PUTs to a presigned URL).
 
-CPU and CUDA variants run **side-by-side** on distinct routes and aliases, `/flickies/` → CPU container, `/flickies-cuda/` → GPU container. Enable independently via `FLICKIES=1` and/or `FLICKIES_CUDA=1`. CUDA needs `nvidia-container-toolkit`. **GFPGAN + LatentSync 1.5 are CUDA-only**, the CPU image refuses to load them. CPU image runs all ffmpeg ops + Wav2Lip-CPU (~44 s for a 3 s clip; usable for short clips). Both variants share `${DATA_DIR_FLICKIES}` for the weight cache, so the second variant to boot reuses the first's downloads with zero re-fetch.
+CPU and CUDA variants run **side-by-side** on distinct routes and aliases, `/flickies/` → CPU container, `/flickies-cuda/` → GPU container. Enable independently via `FLICKIES=1` and/or `FLICKIES_CUDA=1`. CUDA needs `nvidia-container-toolkit`. LatentSync 1.5 requires CUDA. The CPU image supports FFmpeg editing, GFPGAN, and Wav2Lip CPU. Both variants share `${DATA_DIR_FLICKIES}` for the weight cache, so the second variant to boot reuses the first's downloads with zero re-fetch.
+
+Flickies v0.6.0 adds timestamped face boxes via `POST /v1/video/face_tracks` and portrait layouts via `POST /v1/video/reframe`. Use the same `/flickies/` or `/flickies-cuda/` prefix as other video operations. Set `FLICKIES_ENABLED_ENGINES=none` for editing without lipsync or face restoration models. Set `FLICKIES_MODEL_DOWNLOAD` to `startup` or `on-demand` to control weight downloads.
+
+Before upgrading from a version older than v0.5.0, make `${DATA_DIR_FLICKIES}` writable by UID and GID 1000 and check that the host NVIDIA driver supports CUDA 12.6 for the CUDA image.
 
 Tested hardware ceiling: **RTX 3060 12 GB**, fits LatentSync 1.5 (~8 GB) with headroom; the Wav2Lip + GFPGAN chain peaks at ~5 GB.
 

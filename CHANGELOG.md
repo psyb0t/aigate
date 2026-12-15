@@ -2,9 +2,22 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## [v15.0.0] (2026-12-15)
 
-- Use bulk model unload for Talkies, Audiolla, Flickies, and Imagies. Fall back to the existing routes for older images.
+### Added
+
+- Enable IndexTTS 2.5 and ZONOS3 Mini independently with the CUDA Talkies model allowlist. Call them through the direct Talkies speech endpoint.
+- Configure when Flickies and Audiolla fetch model weights with `FLICKIES_MODEL_DOWNLOAD` and `AUDIOLLA_MODEL_DOWNLOAD`. Flickies 0.6 adds timestamped face tracking and portrait reframing. Set `FLICKIES_ENABLED_ENGINES=none` on editing-only instances.
+
+### Changed
+
+- Unload media models in one request for Talkies, Audiolla, Flickies, and Imagies, with a fallback for older images.
+- Simplify the setup and service guides.
+
+### Upgrade
+
+- With Audiolla 3, retune audio tagging thresholds for recording-wide scores and use the new timestamped windows to locate events.
+- When upgrading Flickies from before 0.5, make its data directory writable by UID and GID 1000. The CUDA image requires an NVIDIA driver that supports CUDA 12.6.
 
 ## [v14.0.0] (2026-11-26)
 

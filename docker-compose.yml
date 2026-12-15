@@ -557,6 +557,7 @@ services:
       AUDIOLLA_DEVICE: ${AUDIOLLA_DEVICE:-auto}
       AUDIOLLA_DATA_DIR: /data
       AUDIOLLA_ENABLED_ENGINES: ${AUDIOLLA_ENABLED_ENGINES:-}
+      AUDIOLLA_MODEL_DOWNLOAD: ${AUDIOLLA_MODEL_DOWNLOAD:-}
       AUDIOLLA_PRELOAD: ${AUDIOLLA_PRELOAD:-}
       AUDIOLLA_ENGINE_TTL: ${AUDIOLLA_ENGINE_TTL:-10m}
       AUDIOLLA_FILES_TTL: ${AUDIOLLA_FILES_TTL:-24h}
@@ -601,6 +602,7 @@ services:
       AUDIOLLA_DEVICE: ${AUDIOLLA_CUDA_DEVICE:-auto}
       AUDIOLLA_DATA_DIR: /data
       AUDIOLLA_ENABLED_ENGINES: ${AUDIOLLA_ENABLED_ENGINES:-}
+      AUDIOLLA_MODEL_DOWNLOAD: ${AUDIOLLA_MODEL_DOWNLOAD:-}
       AUDIOLLA_PRELOAD: ${AUDIOLLA_PRELOAD:-}
       AUDIOLLA_ENGINE_TTL: ${AUDIOLLA_ENGINE_TTL:-10m}
       AUDIOLLA_FILES_TTL: ${AUDIOLLA_FILES_TTL:-24h}
@@ -663,6 +665,7 @@ services:
       FLICKIES_DEVICE: ${FLICKIES_DEVICE:-cpu}
       FLICKIES_DATA_DIR: /data
       FLICKIES_ENABLED_ENGINES: ${FLICKIES_ENABLED_ENGINES:-}
+      FLICKIES_MODEL_DOWNLOAD: ${FLICKIES_MODEL_DOWNLOAD:-}
       # Pre-pull every engine listed in FLICKIES_ENABLED_ENGINES at boot
       # (before uvicorn starts). Drops first-call latency from ~2.5min
       # (LatentSync cold) to <200ms. FLICKIES_PREFETCH_ALL=1 covers
@@ -715,6 +718,7 @@ services:
       FLICKIES_DEVICE: ${FLICKIES_CUDA_DEVICE:-cuda}
       FLICKIES_DATA_DIR: /data
       FLICKIES_ENABLED_ENGINES: ${FLICKIES_ENABLED_ENGINES:-}
+      FLICKIES_MODEL_DOWNLOAD: ${FLICKIES_MODEL_DOWNLOAD:-}
       FLICKIES_PREFETCH_ALL: ${FLICKIES_PREFETCH_ALL:-}
       FLICKIES_IDLE_UNLOAD_SECS: ${FLICKIES_IDLE_UNLOAD_SECS:-600}
       FLICKIES_MAX_UPLOAD_BYTES: ${FLICKIES_MAX_UPLOAD_BYTES:-524288000}
@@ -964,7 +968,7 @@ services:
 
   # ── talkies CUDA (unified speech service — Whisper + Parakeet + all Canary
   # + Kokoro TTS + Qwen3-TTS voice cloning, NVIDIA GPU) ──────────────────────
-  # External image: github.com/psyb0t/docker-talkies — 20 models. The whole ASR
+  # External image: github.com/psyb0t/docker-talkies. The whole ASR
   # set (whisper, parakeet, nemotron, canary 180m/1b, canary-qwen-2.5b SALM,
   # sherpa-zipformer, vosk), Kokoro-82M TTS, Qwen3-TTS voice cloning
   # (17 languages), and Chatterbox Turbo expressive English TTS. Drop reference
@@ -980,7 +984,7 @@ services:
   talkies-cuda:
     logging: *docker-logging
     profiles: ["talkies-cuda"]
-    image: psyb0t/talkies:v0.17.0-cuda
+    image: psyb0t/talkies:latest-cuda
     restart: unless-stopped
     # NeMo models load through host RAM before moving to the GPU. Measured
     # peak (anon): canary-1b-flash 7.4g, canary-qwen-2.5b 7.3g, parakeet 5.5g.
@@ -989,6 +993,7 @@ services:
     cpus: ${TALKIES_CUDA_CPUS:-4.0}
     environment:
       TALKIES_DEVICE: cuda
+      TALKIES_ENABLED_MODELS: ${TALKIES_CUDA_ENABLED_MODELS:-}
       TALKIES_AUTH_TOKEN: ${TALKIES_CUDA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies-cuda}}
       TALKIES_MODEL_TTL: ${TALKIES_CUDA_MODEL_TTL:-10m}
       # See the CPU variant for the sizing rationale. The global 2 only holds
