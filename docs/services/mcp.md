@@ -11,8 +11,9 @@ Auto-enabled when any image, TTS, or web-search provider is active (HuggingFace,
 
 - `generate_image`, create images from text prompts (FLUX, DALL-E, Stable Diffusion depending on enabled providers)
 - `generate_tts`, generate speech audio from text (Kokoro, Qwen3-TTS, OpenAI TTS depending on enabled providers)
+- `upscale_image` and `upscale_image_cuda`, enlarge an image from a URL with an AI upscaler on the CPU or CUDA Imagies instance (see [Imagies upscaling](imagies.md#upscaling))
 
-Both tools return structured JSON with persistent HybridS3 URLs, no base64 blobs sent to the LLM.
+These tools return structured JSON with persistent HybridS3 URLs, no base64 blobs sent to the LLM.
 
 See [mcp-tools.md](../mcp-tools.md#mcp_tools-auto-enabled-with-imagettssearch-providers) for full parameter reference.
 

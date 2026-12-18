@@ -26,7 +26,7 @@ The [service index](services/README.md) groups endpoints, settings, and examples
 | [Talkies](services/talkies.md) | Transcribe audio with Whisper, Canary, Parakeet, or Nemotron. Generate speech with Kokoro or Qwen3-TTS. |
 | [Audiolla](services/audiolla.md) | Separate stems, master audio, analyze tracks, and generate music or MIDI through REST and MCP. |
 | [Flickies](services/flickies.md) | Edit video with FFmpeg, sync lips with LatentSync or Wav2Lip, and restore faces with GFPGAN. |
-| [Imagies](services/imagies.md) | Generate images locally. |
+| [Imagies](services/imagies.md) | Generate and upscale images locally. |
 | [LiteLLM](services/litellm.md) | Route requests through an OpenAI-compatible API. |
 | [Piston](services/piston.md) | Run code in an nsjail sandbox through REST or MCP. |
 

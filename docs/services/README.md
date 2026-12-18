@@ -8,7 +8,7 @@ One file per service. Each file contains the deep reference (endpoints, models, 
 |---|---|---|
 | [llamacpp / llamacpp-cuda](llamacpp.md) | `LLAMACPP=1` / `LLAMACPP_CUDA=1` | GGUF + vision-VLM serving via `llama-server`. Ships Surya OCR 2 for OCR, layout, and table recognition. CUDA also ships Qwen3 8B Q8_0 with last-token embeddings for CLM. |
 | [vllm / vllm-cuda](vllm.md) | `VLLM=1` / `VLLM_CUDA=1` | Text LLM + embeddings via `vllm serve`. Ships Nomic Embed v2 + Qwen3-0.6B. |
-| [Imagies image generation](imagies.md) | `IMAGIES=1` / `IMAGIES_CUDA=1` | Local image generation via stable-diffusion.cpp. |
+| [Imagies image generation and upscaling](imagies.md) | `IMAGIES=1` / `IMAGIES_CUDA=1` | Local image generation via stable-diffusion.cpp and AI upscaling. |
 | [talkies / talkies-cuda](talkies.md) | `TALKIES=1` / `TALKIES_CUDA=1` | Unified ASR + TTS, Whisper / Canary / Parakeet / Nemotron + Kokoro + Qwen3-TTS. |
 | [audiolla / audiolla-cuda](audiolla.md) | `AUDIOLLA=1` / `AUDIOLLA_CUDA=1` | Audio production, stem separation, restoration, mastering, MIR, MIDI, text-to-audio generation. |
 | [flickies / flickies-cuda](flickies.md) | `FLICKIES=1` / `FLICKIES_CUDA=1` | Video toolkit, lipsync (LatentSync 1.5 + Wav2Lip), face restore (GFPGAN), ffmpeg ops. |
@@ -26,7 +26,7 @@ One file per service. Each file contains the deep reference (endpoints, models, 
 | Service | Profile flag(s) | What it does |
 |---|---|---|
 | [LiteLLM](litellm.md) | _always on_ | Single OpenAI-compatible front door for every backend. Provider routing, fallbacks, rate limits. |
-| [MCP tools, media generation](mcp.md) | _auto-enabled_ | `generate_image` / `generate_tts` / `search_web` tools any function-calling model can call. |
+| [MCP tools, media generation](mcp.md) | _auto-enabled_ | `generate_image` / `upscale_image` / `generate_tts` / `search_web` tools any function-calling model can call. |
 
 For the full LLM/embeddings/STT/TTS model alias table see [`docs/providers.md`](../providers.md).
 

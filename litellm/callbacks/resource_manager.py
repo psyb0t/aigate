@@ -775,6 +775,14 @@ _MCP_SERVER_GROUPS = {
     "predictalot": "cpu-predictalot",
 }
 
+# Single tools on a shared MCP server. The aigate MCP upscale tools call
+# Imagies directly, so they take the Imagies hardware group's lock. Its other
+# tools route through LiteLLM, which locks them there.
+_MCP_TOOL_GROUPS = {
+    ("mcp_tools", "upscale_image_cuda"): "cuda-img",
+    ("mcp_tools", "upscale_image"): "cpu-img",
+}
+
 # Tools that list or free models. They never load one, so they skip the lock.
 _MCP_ADMIN_TOOL_PREFIXES = ("list_", "get_")
 _MCP_ADMIN_TOOLS = frozenset({"unload_models"})
@@ -787,7 +795,11 @@ _mcp_server_name: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar
 def _mcp_group(server_name: Optional[str], tool_name: str) -> Optional[str]:
     if not server_name:
         return None
-    group = _MCP_SERVER_GROUPS.get(server_name.lower().replace("-", "_"))
+    server = server_name.lower().replace("-", "_")
+    tool_group = _MCP_TOOL_GROUPS.get((server, tool_name))
+    if tool_group is not None:
+        return tool_group
+    group = _MCP_SERVER_GROUPS.get(server)
     if group is None:
         return None
     if tool_name in _MCP_ADMIN_TOOLS or tool_name.startswith(_MCP_ADMIN_TOOL_PREFIXES):

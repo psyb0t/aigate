@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """aigate MCP server — image generation and TTS via LiteLLM."""
 
+import asyncio
 import base64
+import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import time
+import urllib.parse
 import uuid
 
 import httpx
@@ -44,6 +48,40 @@ TALKIES_URL = os.environ.get("TALKIES_URL", "")
 TALKIES_CUDA_URL = os.environ.get("TALKIES_CUDA_URL", "")
 TALKIES_AUTH_TOKEN = os.environ.get("TALKIES_AUTH_TOKEN", "")
 TALKIES_CUDA_AUTH_TOKEN = os.environ.get("TALKIES_CUDA_AUTH_TOKEN", "")
+
+# Imagies upscaling. Each enabled profile gets its own tool so LiteLLM's
+# resource manager can take the matching CPU or CUDA hardware lock.
+UPSCALERS_DISABLED = "none"
+IMAGIES_UPSCALE_TOOLS = [
+    ("upscale_image", "CPU", "IMAGIES", "IMAGIES_UPSCALERS", "IMAGIES_URL", "http://imagies:7234"),
+    (
+        "upscale_image_cuda",
+        "CUDA",
+        "IMAGIES_CUDA",
+        "IMAGIES_CUDA_UPSCALERS",
+        "IMAGIES_CUDA_URL",
+        "http://imagies-cuda:7234",
+    ),
+]
+DEFAULT_UPSCALER = "realesrgan-x4plus"
+
+
+def _configured_upscalers(env_name: str) -> list[str]:
+    raw = os.environ.get(env_name, "").strip() or DEFAULT_UPSCALER
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+upscale_backends = [
+    (
+        tool,
+        device,
+        os.environ.get(url_env, default_url),
+        _configured_upscalers(upscalers_env),
+    )
+    for tool, device, flag, upscalers_env, url_env, default_url in IMAGIES_UPSCALE_TOOLS
+    if os.environ.get(flag, "").strip() == "1"
+    and os.environ.get(upscalers_env, "").strip() != UPSCALERS_DISABLED
+]
 
 HF_INFERENCE_BASE = "https://router.huggingface.co/hf-inference/models"
 
@@ -207,8 +245,16 @@ log(f"Defaults:     image={image_default}, tts={tts_default}")
 log(f"SearXNG:      {SEARXNG_URL or '(disabled)'}")
 log(f"piston:       {PISTON_URL or '(disabled)'}")
 
-if not image_models and not tts_models and not SEARXNG_URL and not PISTON_URL:
-    log("ERROR: no image/TTS models and no SearXNG and no piston — nothing to serve")
+log(f"Upscalers:    {[device for _, device, _, _ in upscale_backends] or '(disabled)'}")
+
+if (
+    not image_models
+    and not tts_models
+    and not SEARXNG_URL
+    and not PISTON_URL
+    and not upscale_backends
+):
+    log("ERROR: no image/TTS models, SearXNG, piston or upscalers, nothing to serve")
     sys.exit(1)
 
 
@@ -371,6 +417,217 @@ if image_models:
 
 else:
     log("No image models — generate_image tool disabled")
+
+
+# ── Tool: upscale_image ─────────────────────────────────────────
+#
+# Fetches the source image, stages it on Imagies, upscales it, stores the
+# result in hybrids3 and deletes both staged copies. Only public addresses
+# are fetched, so a caller cannot use the tool to read internal services.
+# Images already in this gateway's storage are read over the internal
+# network instead.
+
+IMAGIES_STAGE_PATH = "/v1/images"
+IMAGIES_UPSCALE_PATH = "/v1/images/upscale"
+IMAGIES_UPSCALERS_PATH = "/v1/upscalers"
+IMAGIES_GENERATION_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
+UPSCALE_TIMEOUT_SECONDS = 1800
+SOURCE_TIMEOUT_SECONDS = 60
+SOURCE_MAX_BYTES = 20 * 1024 * 1024
+SOURCE_MAX_REDIRECTS = 3
+SOURCE_SCHEMES = ("http", "https")
+UPSCALE_CONTENT_TYPES = {
+    "png": "image/png",
+    "jpeg": "image/jpeg",
+    "webp": "image/webp",
+}
+
+
+class UpscaleError(Exception):
+    """An upscale request failed with a message for the caller."""
+
+
+def _storage_source(url: str) -> str | None:
+    """Map a URL under this gateway's public storage to the in-network hybrids3 URL."""
+    prefix = f"{PUBLIC_BASE_URL}/storage/"
+    if not PUBLIC_BASE_URL or not url.startswith(prefix):
+        return None
+    return f"{HYBRIDS3_URL}/storage/{url[len(prefix):]}"
+
+
+async def _require_public_host(url: str) -> None:
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in SOURCE_SCHEMES or not parts.hostname:
+        raise UpscaleError("image_url must be an http or https URL")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(
+            parts.hostname, port, type=socket.SOCK_STREAM,
+        )
+    except socket.gaierror as exc:
+        raise UpscaleError(f"cannot resolve {parts.hostname}") from exc
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0].split("%", 1)[0])
+        if not address.is_global:
+            raise UpscaleError("image_url must resolve to a public address")
+
+
+async def _read_limited(response: httpx.Response) -> bytes:
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        body.extend(chunk)
+        if len(body) > SOURCE_MAX_BYTES:
+            raise UpscaleError("image exceeds the 20 MiB limit")
+    return bytes(body)
+
+
+async def _fetch_source(url: str) -> bytes:
+    internal = _storage_source(url)
+    async with httpx.AsyncClient(timeout=SOURCE_TIMEOUT_SECONDS) as client:
+        if internal is not None:
+            async with client.stream("GET", internal) as response:
+                if not response.is_success:
+                    raise UpscaleError(f"storage returned HTTP {response.status_code}")
+                return await _read_limited(response)
+        for _ in range(SOURCE_MAX_REDIRECTS + 1):
+            await _require_public_host(url)
+            async with client.stream("GET", url) as response:
+                if response.is_redirect:
+                    url = urllib.parse.urljoin(url, response.headers.get("location", ""))
+                    continue
+                if not response.is_success:
+                    raise UpscaleError(f"image_url returned HTTP {response.status_code}")
+                return await _read_limited(response)
+    raise UpscaleError("image_url redirected too many times")
+
+
+def _imagies_detail(response: httpx.Response) -> str:
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        detail = None
+    return str(detail or response.text[:200] or f"HTTP {response.status_code}")
+
+
+async def _enabled_upscalers(client: httpx.AsyncClient, base: str) -> list[str]:
+    try:
+        response = await client.get(f"{base}{IMAGIES_UPSCALERS_PATH}")
+        response.raise_for_status()
+        return [entry["id"] for entry in response.json()["upscalers"]]
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        log(f"WARNING: listing upscalers at {base} failed: {exc}")
+        return []
+
+
+async def _delete_staged(client: httpx.AsyncClient, base: str, image_id: str) -> None:
+    try:
+        response = await client.delete(f"{base}{IMAGIES_STAGE_PATH}/{image_id}")
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        log(f"WARNING: deleting staged image {image_id} at {base} failed: {exc}")
+
+
+async def _upscale_on_imagies(
+    base: str,
+    source: bytes,
+    model: str,
+    scale: float | None,
+    output_format: str,
+) -> tuple[dict, bytes, str]:
+    async with httpx.AsyncClient(timeout=UPSCALE_TIMEOUT_SECONDS) as client:
+        available = await _enabled_upscalers(client, base)
+        if not available:
+            raise UpscaleError("Imagies has no upscalers enabled or is not reachable")
+        model = model or available[0]
+        if model not in available:
+            raise UpscaleError(
+                f"upscaler '{model}' is not available, enabled: {', '.join(available)}"
+            )
+        staged = await client.post(
+            f"{base}{IMAGIES_STAGE_PATH}",
+            content=source,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        if not staged.is_success:
+            raise UpscaleError(f"Imagies rejected the image: {_imagies_detail(staged)}")
+        staged_ids = [staged.json()["id"]]
+        try:
+            # The hardware lock keeps generation off this instance for the
+            # whole call, so the generation model can be freed for the upscaler.
+            await client.delete(f"{base}{IMAGIES_GENERATION_MODEL_PATH}")
+            spec: dict = {"image_id": staged_ids[0], "model": model, "format": output_format}
+            if scale is not None:
+                spec["scale"] = scale
+            upscaled = await client.post(f"{base}{IMAGIES_UPSCALE_PATH}", json=spec)
+            if not upscaled.is_success:
+                raise UpscaleError(f"Imagies upscale failed: {_imagies_detail(upscaled)}")
+            asset = upscaled.json()
+            staged_ids.append(asset["id"])
+            image = await client.get(f"{base}{IMAGIES_STAGE_PATH}/{asset['id']}")
+            image.raise_for_status()
+            return asset, image.content, model
+        finally:
+            for image_id in staged_ids:
+                await _delete_staged(client, base, image_id)
+
+
+def _upscale_description(device: str, upscalers: list[str]) -> str:
+    return (
+        f"Upscale an image with an AI model on the {device} Imagies instance. "
+        f"Pass a public http or https image_url to a PNG, JPEG or WebP image "
+        f"up to 20 MiB, such as a url returned by generate_image. "
+        f"model is one of these upscaler IDs: {', '.join(upscalers)}. "
+        f"Leave it empty for the default, {upscalers[0]}. scale is the output scale "
+        f"above 1 and up to the model's factor, 4 for every bundled model; "
+        f"leave it empty for the full factor. The result may have at most "
+        f"16 million pixels. output_format is png, jpeg or webp. "
+        f"Returns JSON with url, width, height, model and format. "
+        f"Show the upscaled image to the user as a link."
+    )
+
+
+def _register_upscale_tool(
+    tool_name: str,
+    device: str,
+    base: str,
+    upscalers: list[str],
+) -> None:
+    @mcp.tool(name=tool_name, description=_upscale_description(device, upscalers))
+    async def upscale_image(
+        image_url: str,
+        model: str = "",
+        scale: float | None = None,
+        output_format: str = "png",
+    ) -> list[TextContent]:
+        def reply(payload: dict) -> list[TextContent]:
+            return [TextContent(type="text", text=json.dumps(payload))]
+
+        if output_format not in UPSCALE_CONTENT_TYPES:
+            return reply({"error": "output_format must be png, jpeg or webp"})
+        if not HYBRIDS3_KEY or not PUBLIC_BASE_URL:
+            return reply({"error": "storage is not configured, so there is nowhere to put the result"})
+        try:
+            source = await _fetch_source(image_url)
+            asset, image, model = await _upscale_on_imagies(base, source, model, scale, output_format)
+        except UpscaleError as exc:
+            return reply({"error": str(exc)})
+        except httpx.HTTPError as exc:
+            log(f"WARNING: {tool_name} failed: {exc}")
+            return reply({"error": f"upscale request failed: {exc}"})
+        url = await _upload_to_storage(image, UPSCALE_CONTENT_TYPES[output_format], "upscaled")
+        if url is None:
+            return reply({"error": "uploading the result to storage failed"})
+        return reply({
+            "url": url,
+            "width": asset["width"],
+            "height": asset["height"],
+            "model": model,
+            "format": output_format,
+        })
+
+
+for _tool_name, _device, _base, _upscalers in upscale_backends:
+    _register_upscale_tool(_tool_name, _device, _base, _upscalers)
 
 
 # ── Tool: generate_tts ──────────────────────────────────────────

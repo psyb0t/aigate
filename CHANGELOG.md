@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here.
 
+## [v15.2.0] (2026-12-18)
+
+### Added
+
+- Upscale images with the `upscale_image` and `upscale_image_cuda` MCP tools. Each takes an image URL, runs an Imagies AI upscaler and returns a storage URL. Choose the offered upscalers with `IMAGIES_UPSCALERS` and `IMAGIES_CUDA_UPSCALERS`, `realesrgan-x4plus` by default, or set `none` to remove a tool and skip its download.
+- Download upscaler weights with the `imagies-upscale-pull` and `imagies-cuda-upscale-pull` jobs into `DATA_DIR_IMAGIES_UPSCALE`, `.data/imagies-upscale` by default.
+
+### Changed
+
+- Update the CPU Talkies image to v0.22.0.
+
+### Upgrade
+
+- Upscaling needs Imagies 0.3.0 or newer. The Imagies services now start after the upscaler download job, which fails on older images. If you pin `IMAGIES_GENERATION_CPU_IMAGE` or `IMAGIES_GENERATION_CUDA_IMAGE` to an older image, update the pin or set `IMAGIES_UPSCALERS` and `IMAGIES_CUDA_UPSCALERS` to `none`.
+- MCP tool calls to the `mcp_tools` server may now run for up to 30 minutes, so long upscales finish. Other MCP servers keep `LITELLM_MCP_CLIENT_TIMEOUT`.
+
 ## [v15.1.0] (2026-12-15)
 
 ### Added

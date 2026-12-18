@@ -25,7 +25,7 @@ cd aigate
 make bootstrap
 ```
 
-In `.env`, replace the example `AIGATE_TOKEN` and enable a provider. For image generation, set `IMAGIES=1` for CPU or `IMAGIES_CUDA=1` for NVIDIA. See the [setup guide](https://psyb0t.github.io/aigate/setup/) for credentials and GPU requirements.
+In `.env`, replace the example `AIGATE_TOKEN` and enable a provider. For image generation and AI upscaling, set `IMAGIES=1` for CPU or `IMAGIES_CUDA=1` for NVIDIA. See the [setup guide](https://psyb0t.github.io/aigate/setup/) for credentials and GPU requirements.
 
 ```bash
 make run-bg
@@ -40,7 +40,7 @@ Send requests to `http://localhost:4000/v1` using your LiteLLM bearer key. The k
 Client -> nginx :4000
             |-- /v1/ -> LiteLLM -> cloud providers and local models
             |                       |-- Talkies (speech and transcription)
-            |                       `-- Imagies (CPU or CUDA image generation)
+            |                       `-- Imagies (CPU or CUDA image generation and upscaling)
             |-- /q/  -> proxq -> LiteLLM (background requests)
             `-- service routes -> optional APIs and MCP tools
 ```

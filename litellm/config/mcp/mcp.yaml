@@ -3,4 +3,7 @@ mcp_tools:
   transport: "http"
   auth_type: "bearer_token"
   auth_value: os.environ/MCP_TOOLS_AUTH_TOKEN
-  description: "Media generation + web search. Create images (FLUX, DALL-E, Stable Diffusion), text-to-speech audio (Kokoro, Qwen3, OpenAI TTS), and search the web via SearXNG. Tools: generate_image, generate_tts, search_web. Each tool is registered only when its backing provider is enabled (image models / TTS models / SEARXNG)."
+  # A CPU upscale of a large image runs for many minutes. Matches the
+  # upscale tool's own Imagies timeout.
+  timeout: 1800
+  description: "Media generation, image upscaling + web search. Create images (FLUX, DALL-E, Stable Diffusion), upscale images with local AI upscalers (Real-ESRGAN and others), text-to-speech audio (Kokoro, Qwen3, OpenAI TTS), and search the web via SearXNG. Tools: generate_image, upscale_image, upscale_image_cuda, generate_tts, search_web. Each tool is registered only when its backing provider is enabled (image models / Imagies upscalers / TTS models / SEARXNG)."

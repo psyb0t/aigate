@@ -167,14 +167,16 @@ It runs in its own container with its own workspace, shared with neither claudeb
 
 ## mcp_tools (auto-enabled with image/TTS/search providers)
 
-Media generation and web search tools. Auto-enabled when any image, TTS, or search provider is active (HuggingFace, OpenAI, talkies, IMAGIES, SearXNG). Discovers available models dynamically from LiteLLM at startup, tool descriptions include the list of available models and defaults. Auth via `MCP_TOOLS_AUTH_TOKEN`.
+Media generation, image upscaling and web search tools. Auto-enabled when any image, TTS, or search provider is active (HuggingFace, OpenAI, talkies, IMAGIES, SearXNG). Discovers available models dynamically from LiteLLM at startup, tool descriptions include the list of available models and defaults. Auth via `MCP_TOOLS_AUTH_TOKEN`.
 
-Image and TTS tools return structured JSON with all parameters used and a persistent URL to the result file (uploaded to HybridS3). No base64 blobs are sent to the LLM.
+Image, upscale and TTS tools return structured JSON with all parameters used and a persistent URL to the result file (uploaded to HybridS3). No base64 blobs are sent to the LLM.
 
 | Tool             | Description                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | `generate_image` | Generate an image from a text prompt. Returns JSON with `prompt`, `model`, `size`, and `url` (or `urls` + `revised_prompt` for OpenAI models). |
 | `generate_tts`   | Generate speech audio from text. Returns JSON with `text`, `model`, `voice`, `speed`, and `url`.             |
+| `upscale_image`  | Upscale an image on the CPU Imagies instance. Returns JSON with `url`, `width`, `height`, `model`, and `format`. Only available when `IMAGIES=1` and `IMAGIES_UPSCALERS` is not `none`. |
+| `upscale_image_cuda` | The same on the CUDA Imagies instance. Only available when `IMAGIES_CUDA=1` and `IMAGIES_CUDA_UPSCALERS` is not `none`. |
 | `search_web`     | Search the web via SearXNG (aggregates Google, Bing, DuckDuckGo, Wikipedia). Returns JSON with a `results` array of `title`, `url`, `snippet`, `engine`. Only available when `SEARXNG=1`. |
 
 ### generate_image parameters
@@ -184,6 +186,23 @@ Image and TTS tools return structured JSON with all parameters used and a persis
 | `prompt`  | string | Text description of the image to generate            | _(required)_                           |
 | `model`   | string | Which image model to use (listed in tool description)| first available (prefers hf-flux-schnell) |
 | `size`    | string | Image dimensions (e.g. `1024x1024`)                  | `1024x1024`                            |
+
+### upscale_image parameters
+
+`upscale_image` and `upscale_image_cuda` take the same parameters. See [Imagies upscaling](services/imagies.md#upscaling) for the speed, the model settings and which URLs the tool accepts.
+
+| Parameter       | Type   | Description                                          | Default                                |
+| --------------- | ------ | ---------------------------------------------------- | -------------------------------------- |
+| `image_url`     | string | `http` or `https` URL of a PNG, JPEG or WebP image up to 20 MiB, such as a `generate_image` result | _(required)_ |
+| `model`         | string | Upscaler ID enabled for that profile                 | the first ID in the profile's upscaler list |
+| `scale`         | number | Output scale above 1, up to the model's factor (4 for every bundled model) | the model's factor |
+| `output_format` | string | `png`, `jpeg` or `webp`                              | `png`                                  |
+
+Errors come back as JSON with an `error` message, for example an unknown model lists the enabled ones:
+
+```json
+{"error": "upscaler 'nonexistent' is not available, enabled: realesrgan-x4plus"}
+```
 
 ### generate_tts parameters
 

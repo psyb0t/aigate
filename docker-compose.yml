@@ -919,7 +919,7 @@ services:
   talkies:
     logging: *docker-logging
     profiles: ["talkies"]
-    image: psyb0t/talkies:v0.17.0
+    image: psyb0t/talkies:v0.22.0
     restart: unless-stopped
     mem_limit: ${TALKIES_MEM_LIMIT:-8g}
     memswap_limit: ${TALKIES_MEMSWAP_LIMIT:-16g}
@@ -1172,13 +1172,18 @@ services:
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
     read_only: true
-    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+      # Staged images for upscaling. The upscale tools delete theirs after each call.
+      - /data/images:rw,noexec,nosuid,size=1g,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     pids_limit: 512
     stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
       imagies-pull:
+        condition: service_completed_successfully
+      imagies-upscale-pull:
         condition: service_completed_successfully
     mem_limit: ${IMAGIES_MEM_LIMIT:-12g}
     memswap_limit: ${IMAGIES_MEMSWAP_LIMIT:-24g}
@@ -1191,8 +1196,10 @@ services:
       LOAD_TIMEOUT: ${IMAGIES_LOAD_TIMEOUT:-10m}
       VERBOSE: ${IMAGIES_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_LOG_LEVEL:-info}
+      IMAGIES_UPSCALERS: ${IMAGIES_UPSCALERS:-realesrgan-x4plus}
     volumes:
       - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
+      - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:7234/healthz', timeout=3).close()"]
       interval: 30s
@@ -1211,13 +1218,17 @@ services:
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
     read_only: true
-    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+      - /data/images:rw,noexec,nosuid,size=1g,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     pids_limit: 512
     stop_grace_period: 35s
     restart: unless-stopped
     depends_on:
       imagies-cuda-pull:
+        condition: service_completed_successfully
+      imagies-cuda-upscale-pull:
         condition: service_completed_successfully
     mem_limit: ${IMAGIES_CUDA_MEM_LIMIT:-12g}
     memswap_limit: ${IMAGIES_CUDA_MEMSWAP_LIMIT:-24g}
@@ -1230,8 +1241,10 @@ services:
       LOAD_TIMEOUT: ${IMAGIES_CUDA_LOAD_TIMEOUT:-10m}
       VERBOSE: ${IMAGIES_CUDA_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_CUDA_LOG_LEVEL:-info}
+      IMAGIES_UPSCALERS: ${IMAGIES_CUDA_UPSCALERS:-realesrgan-x4plus}
     volumes:
       - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
+      - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale:ro
     deploy:
       resources:
         reservations:
@@ -1282,6 +1295,30 @@ services:
     command: ["generation-cuda"]
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
+
+  # Upscaler weights, shared by CPU and CUDA. The downloader locks the
+  # directory, so both jobs can run at once. `none` skips the download.
+  imagies-upscale-pull:
+    <<: *imagies-weight-pull
+    profiles: ["imagies"]
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    entrypoint: ["sh", "-c"]
+    command: ['[ "$$IMAGIES_UPSCALERS" = none ] || exec python -m imagies.models upscale']
+    environment:
+      IMAGIES_UPSCALERS: ${IMAGIES_UPSCALERS:-realesrgan-x4plus}
+    volumes:
+      - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale
+
+  imagies-cuda-upscale-pull:
+    <<: *imagies-weight-pull
+    profiles: ["imagies-cuda"]
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    entrypoint: ["sh", "-c"]
+    command: ['[ "$$IMAGIES_UPSCALERS" = none ] || exec python -m imagies.models upscale']
+    environment:
+      IMAGIES_UPSCALERS: ${IMAGIES_CUDA_UPSCALERS:-realesrgan-x4plus}
+    volumes:
+      - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale
 
   # ── vllm + vllm-cuda (LLM + embedding wrapper, CPU or NVIDIA GPU) ─────────
   #
@@ -1684,6 +1721,11 @@ services:
       # POST /v1/models/unload. Fallbacks match their services.
       PREDICTALOT_AUTH_TOKEN: ${PREDICTALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-predictalot}}
       DECIDEALOT_AUTH_TOKEN: ${DECIDEALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-decidealot}}
+      # The upscale_image tools register for the enabled Imagies profiles.
+      IMAGIES: ${IMAGIES:-}
+      IMAGIES_CUDA: ${IMAGIES_CUDA:-}
+      IMAGIES_UPSCALERS: ${IMAGIES_UPSCALERS:-realesrgan-x4plus}
+      IMAGIES_CUDA_UPSCALERS: ${IMAGIES_CUDA_UPSCALERS:-realesrgan-x4plus}
     depends_on:
       litellm:
         condition: service_healthy

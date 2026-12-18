@@ -291,7 +291,7 @@ Requires `nvidia-container-toolkit`. Flash attention + quantized KV cache enable
 
 ## talkies CPU (local, `TALKIES=1`)
 
-Unified OpenAI-compatible speech service via [`psyb0t/talkies:v0.17.0`](https://github.com/psyb0t/docker-talkies). One container exposes both `/v1/audio/transcriptions` (whisper + canary-180m + nemotron-3.5-asr + Sherpa-ONNX Zipformer + Vosk + phoneme ASR) and `/v1/audio/speech` (Kokoro-82M PyTorch + Kokoro-82M ONNXRuntime). Stereo channel-split diarization (`diarization=true` → segments tagged with `"channel": "L"/"R"`), VAD-chunked long audio, idle-unload TTL. Weights auto-downloaded into `.data/talkies/` on first request. Loaded models auto-unload after `TALKIES_MODEL_TTL` (default `10m`). Its native API, including live-ASR WebSockets, is also available at `/talkies/`; see [the Talkies service guide](services/talkies.md#direct-api-routes).
+Unified OpenAI-compatible speech service via [`psyb0t/talkies:v0.22.0`](https://github.com/psyb0t/docker-talkies). One container exposes both `/v1/audio/transcriptions` (whisper + canary-180m + nemotron-3.5-asr + Sherpa-ONNX Zipformer + Vosk + phoneme ASR) and `/v1/audio/speech` (Kokoro-82M PyTorch + Kokoro-82M ONNXRuntime). Stereo channel-split diarization (`diarization=true` → segments tagged with `"channel": "L"/"R"`), VAD-chunked long audio, idle-unload TTL. Weights auto-downloaded into `.data/talkies/` on first request. Loaded models auto-unload after `TALKIES_MODEL_TTL` (default `10m`). Its native API, including live-ASR WebSockets, is also available at `/talkies/`; see [the Talkies service guide](services/talkies.md#direct-api-routes).
 
 | Alias | Model | Mode |
 | ----- | ----- | ---- |

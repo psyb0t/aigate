@@ -62,6 +62,9 @@ class MCPGroupTest(unittest.TestCase):
         cases = [
             ("predictalot_cuda", "forecast_univariate_chronos_2", "cuda-predictalot"),
             ("predictalot", "forecast_univariate_chronos_2", "cpu-predictalot"),
+            ("mcp_tools", "upscale_image", "cpu-img"),
+            ("mcp_tools", "upscale_image_cuda", "cuda-img"),
+            ("mcp-tools", "upscale_image_cuda", "cuda-img"),
         ]
         for server, tool, want in cases:
             with self.subTest(server=server, tool=tool):
@@ -76,6 +79,8 @@ class MCPGroupTest(unittest.TestCase):
             ("predictalot_cuda", "list_univariate_models"),
             ("predictalot_cuda", "get_model_info"),
             ("audiolla_cuda", "transcribe"),
+            ("mcp_tools", "generate_image"),
+            ("mcp_tools", "search_web"),
             (None, "system_one"),
             ("", "system_one"),
         ]

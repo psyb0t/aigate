@@ -38,7 +38,7 @@ The locks live in Redis (`hardware_lock.py`), so they hold across all of LiteLLM
 
 When a request arrives for a local model:
 
-1. The resource manager identifies which group it belongs to (e.g. `local-imagies-cuda-flux-schnell` → `cuda-img`)
+1. The resource manager identifies which group it belongs to (e.g. `local-imagies-cuda-flux-schnell` → `cuda-img`). The MCP tools `upscale_image` and `upscale_image_cuda` belong to `cpu-img` and `cuda-img`.
 2. It takes the hardware lock and waits while another job holds it
 3. It unloads all competing groups on the same hardware (e.g. unloads `cuda-llm`, `cuda-stt-talkies`, `cuda-vllm`)
 4. **For Imagies (`cuda-img` / `cpu-img`) only:** it sends `PUT /v1/generation/engines/sdcpp/model` with the full model ID and blocks until the backend has the requested model loaded. See "Imagies pre-load" below for why.

@@ -41,8 +41,8 @@ nginx :4000                                          ┌────────
                                   ├─ Ollama CUDA        (local, NVIDIA, OLLAMA_CUDA=1)
                                   ├─ Talkies CPU        (local, unified ASR + Kokoro TTS, TALKIES=1)
                                   ├─ Talkies CUDA       (local, NVIDIA, full ASR + Kokoro + Qwen3-TTS voice cloning, TALKIES_CUDA=1)
-                                  ├─ Imagies CPU        (local, image gen, IMAGIES=1)
-                                  ├─ Imagies CUDA       (local, image gen, IMAGIES_CUDA=1)
+                                  ├─ Imagies CPU        (local, image gen + upscaling, IMAGIES=1)
+                                  ├─ Imagies CUDA       (local, image gen + upscaling, IMAGIES_CUDA=1)
                                   ├─ vLLM CPU           (local, text LLM + embeddings, VLLM=1)
                                   ├─ vLLM CUDA          (local, NVIDIA, text LLM + embeddings, VLLM_CUDA=1)
                                   ├─ llama.cpp CPU      (local, GGUF + vision-VLM incl. Surya OCR 2, LLAMACPP=1)
@@ -58,7 +58,7 @@ MCP servers (all optional):
   ├─ hybrids3             ,  file upload, download, list, delete, presign (HYBRIDS3=1)
   ├─ claudebox            ,  agentic Claude Code via OAuth or API key (CLAUDEBOX=1)
   ├─ pibox_zai            ,  agentic pi-coding-agent via z.ai/GLM (PIBOX_ZAI=1)
-  ├─ mcp_tools            ,  generate_image + generate_tts + search_web + execute_code (auto-enabled when HuggingFace, OpenAI, talkies[-cuda], Imagies[-cuda], or SearXNG is active,  PISTON=1 alone does NOT enable it; execute_code only appears once mcp_tools is already active for one of those other reasons)
+  ├─ mcp_tools            ,  generate_image + upscale_image[_cuda] + generate_tts + search_web + execute_code (auto-enabled when HuggingFace, OpenAI, talkies[-cuda], Imagies[-cuda], or SearXNG is active,  PISTON=1 alone does NOT enable it; execute_code only appears once mcp_tools is already active for one of those other reasons)
   ├─ telethon             ,  Telegram send/read/edit messages, dialogs, files, group management (TELETHON=1)
   ├─ predictalot          ,  time-series forecasting via 5 foundation models × 6 type-routed endpoints + per-type ensemble (PREDICTALOT=1 and/or PREDICTALOT_CUDA=1)
   ├─ decidealot            typed decisions with Laya, Von, CLM, and hosted Jev via system_one, system_one_batch, list_models, unload_models (DECIDEALOT=1 and/or DECIDEALOT_CUDA=1)
@@ -88,6 +88,7 @@ Mailbox also uses the `mailbox-state` named volume for its SQLite audit log, sen
 | `.data/talkies/`                             | talkies, talkies-cuda        | HuggingFace cache for all talkies models (Whisper × 3, Parakeet, Canary × 3, Kokoro). Shared between CPU and CUDA; CPU image loads a subset, CUDA loads the full set. |
 | `.data/talkies-voices/`                      | talkies-cuda                 | User-supplied Qwen3-TTS reference voices, drop `<name>.wav` (10-30s clean speech) and use as `voice=<name>` on `/v1/audio/speech` (nested paths supported) |
 | `.data/imagies/`                        | imagies, imagies-cuda            | Downloaded stable-diffusion model weights (shared between CPU and CUDA)                    |
+| `.data/imagies-upscale/`                | imagies, imagies-cuda            | Downloaded upscaler weights (shared between CPU and CUDA)                                  |
 | `.data/librechat/`                           | librechat, librechat-mongodb | Conversation data (MongoDB), file uploads                                                  |
 | `.data/cloudflared/`                         | cloudflared                  | Tunnel config and credentials (if using named tunnel)                                      |
 | `.data/tailscale/`                           | tailscale                    | Tailscale node state (machine key, DERP info), auto-created on first run                  |
