@@ -579,8 +579,8 @@ def _upscale_description(device: str, upscalers: list[str]) -> str:
         f"model is one of these upscaler IDs: {', '.join(upscalers)}. "
         f"Leave it empty for the default, {upscalers[0]}. scale is the output scale "
         f"above 1 and up to the model's factor, 4 for every bundled model; "
-        f"leave it empty for the full factor. The result may have at most "
-        f"16 million pixels. output_format is png, jpeg or webp. "
+        f"leave it empty for the full factor. A result over the Imagies pixel limit "
+        f"returns an error; retry with a smaller scale. output_format is png, jpeg or webp. "
         f"Returns JSON with url, width, height, model and format. "
         f"Show the upscaled image to the user as a link."
     )

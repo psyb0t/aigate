@@ -54,6 +54,7 @@ CUDA runtime needs a compatible NVIDIA GPU, driver and NVIDIA Container Toolkit.
 | `IMAGIES_VERBOSE` / `IMAGIES_CUDA_VERBOSE` | `false` | Debug logging |
 | `IMAGIES_LOG_LEVEL` / `IMAGIES_CUDA_LOG_LEVEL` | `info` | Log level |
 | `IMAGIES_UPSCALERS` / `IMAGIES_CUDA_UPSCALERS` | `realesrgan-x4plus` | Upscaler IDs each profile offers, or `none` to turn upscaling off |
+| `IMAGIES_MAX_PIXELS` / `IMAGIES_CUDA_MAX_PIXELS` | `64000000` | Largest image, in pixels, each profile accepts or produces, upscale results included. Needs Imagies 0.3.1 or newer |
 | `DATA_DIR_IMAGIES_UPSCALE` | `${DATA_DIR}/imagies-upscale` | Upscaler weights directory, shared by CPU and CUDA |
 
 ### Upscaling
@@ -80,7 +81,7 @@ DAT and HAT keep more detail than ESRGAN but take two to three times longer, so 
 
 Before the services start, the `imagies-upscale-pull` and `imagies-cuda-upscale-pull` jobs download the enabled weights into `${DATA_DIR}/imagies-upscale`. Set `DATA_DIR_IMAGIES_UPSCALE` to use another host directory. Both profiles mount it read-only.
 
-The tool downloads the source image itself. It accepts `http` and `https` URLs that resolve to public addresses, up to 20 MiB, and refuses loopback, private and other internal addresses. Images in this gateway's own storage are read over the internal network. The result may have at most 16 million pixels. Imagies keeps the source and result in a 1 GiB in-memory directory, and the tool deletes both after each call.
+The tool downloads the source image itself. It accepts `http` and `https` URLs that resolve to public addresses, up to 20 MiB, and refuses loopback, private and other internal addresses. Images in this gateway's own storage are read over the internal network. The result may have at most `IMAGIES_MAX_PIXELS` pixels (`IMAGIES_CUDA_MAX_PIXELS` on CUDA), 64 million by default, so a 4x upscale fits sources up to about 2000x2000. Imagies 0.3.0 ignores the setting and keeps a fixed limit of 16 million. Imagies keeps the source and result in a 1 GiB in-memory directory, and the tool deletes both after each call.
 
 Each call takes the CPU or CUDA hardware lock and unloads competing models first, like image generation. It also unloads the Imagies generation model before upscaling. The next generation request loads it again.
 

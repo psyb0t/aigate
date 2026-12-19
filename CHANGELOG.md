@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here.
 
+## [v15.3.0] (2026-12-18)
+
+### Added
+
+- Set the largest image each Imagies profile accepts or produces with `IMAGIES_MAX_PIXELS` and `IMAGIES_CUDA_MAX_PIXELS`, 64 million pixels by default. A 4x upscale now fits sources up to about 2000x2000 instead of 1000x1000.
+
+### Upgrade
+
+- The new limit needs Imagies 0.3.1 or newer. Imagies 0.3.0 ignores it and keeps a fixed limit of 16 million pixels.
+
 ## [v15.2.0] (2026-12-18)
 
 ### Added

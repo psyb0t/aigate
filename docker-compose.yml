@@ -1197,6 +1197,7 @@ services:
       VERBOSE: ${IMAGIES_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_LOG_LEVEL:-info}
       IMAGIES_UPSCALERS: ${IMAGIES_UPSCALERS:-realesrgan-x4plus}
+      IMAGIES_MAX_PIXELS: ${IMAGIES_MAX_PIXELS:-64000000}
     volumes:
       - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
       - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale:ro
@@ -1242,6 +1243,7 @@ services:
       VERBOSE: ${IMAGIES_CUDA_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_CUDA_LOG_LEVEL:-info}
       IMAGIES_UPSCALERS: ${IMAGIES_CUDA_UPSCALERS:-realesrgan-x4plus}
+      IMAGIES_MAX_PIXELS: ${IMAGIES_CUDA_MAX_PIXELS:-64000000}
     volumes:
       - ${DATA_DIR_IMAGIES:-${DATA_DIR:-.data}/imagies}:/data/models/generation:ro
       - ${DATA_DIR_IMAGIES_UPSCALE:-${DATA_DIR:-.data}/imagies-upscale}:/data/models/upscale:ro
