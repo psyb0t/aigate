@@ -12,8 +12,10 @@ Every local service unloads models after a period of inactivity:
 | Service | Default idle timeout | Configurable via |
 | ------- | -------------------- | ---------------- |
 | Ollama (CPU/CUDA) | 5 minutes | Ollama's built-in `keep_alive` |
-| Imagies CPU | 5 minutes | `IMAGIES_IDLE_TIMEOUT` |
-| Imagies CUDA | 5 minutes | `IMAGIES_CUDA_IDLE_TIMEOUT` |
+| Imagies CPU generation | 5 minutes | `IMAGIES_IDLE_TIMEOUT` |
+| Imagies CUDA generation | 5 minutes | `IMAGIES_CUDA_IDLE_TIMEOUT` |
+| Imagies CPU analysis and upscaling | 5 minutes | `IMAGIES_VISION_IDLE_TIMEOUT_SECONDS` |
+| Imagies CUDA analysis and upscaling | 5 minutes | `IMAGIES_CUDA_VISION_IDLE_TIMEOUT_SECONDS` |
 | talkies CPU (ASR + Kokoro TTS) | 10 minutes | `TALKIES_MODEL_TTL` (wrapper idle sweeper); resource manager also triggers `DELETE /api/ps/{model}` |
 | talkies CUDA (ASR + Kokoro TTS + Qwen3-TTS) | 10 minutes | `TALKIES_CUDA_MODEL_TTL` (wrapper idle sweeper); resource manager also triggers `DELETE /api/ps/{model}` |
 | vllm-cuda | 10 minutes | `VLLM_CUDA_MODEL_TTL` (wrapper idle sweeper); resource manager also triggers `DELETE /api/ps/{model}` |

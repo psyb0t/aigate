@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [v15.5.0] (2026-12-19)
+
+### Changed
+
+- Use Imagies v0.4.0 for CPU and CUDA. The upscaler and image analysis
+  models unload after five idle minutes by default. Configure the timeout
+  separately for each profile.
+
 ## [v15.4.0] (2026-12-19)
 
 ### Added

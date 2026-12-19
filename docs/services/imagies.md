@@ -2,7 +2,7 @@
 
 Aigate uses [Imagies](https://github.com/psyb0t/docker-imagies) for local image generation through stable-diffusion.cpp and for AI upscaling. Set `IMAGIES=1` for CPU or `IMAGIES_CUDA=1` for NVIDIA. Use model IDs such as `local-imagies-cpu-sd-turbo` and `local-imagies-cuda-sd-turbo` with the gateway's OpenAI-compatible image API.
 
-The CPU service and its download job use `IMAGIES_GENERATION_CPU_IMAGE`, which defaults to `psyb0t/imagies:latest`. The CUDA pair use `IMAGIES_GENERATION_CUDA_IMAGE`, which defaults to `psyb0t/imagies:latest-cuda`. Supply a published tag or build and load those images from the Imagies checkout before starting the profiles. The weights directory is `${DATA_DIR}/imagies` (`.data/imagies` by default). Set `DATA_DIR_IMAGIES` to use a different host directory. Compose mounts that directory at `/data/models/generation`. The downloader runs as UID 0 and needs write access to this directory. The generation services mount the same files read-only and need read access as UID 10001.
+The CPU service and its download job use `IMAGIES_GENERATION_CPU_IMAGE`, which defaults to `psyb0t/imagies:v0.4.0`. The CUDA pair use `IMAGIES_GENERATION_CUDA_IMAGE`, which defaults to `psyb0t/imagies:v0.4.0-cuda`. Supply a published tag or build and load those images from the Imagies checkout before starting the profiles. The weights directory is `${DATA_DIR}/imagies` (`.data/imagies` by default). Set `DATA_DIR_IMAGIES` to use a different host directory. Compose mounts that directory at `/data/models/generation`. The downloader runs as UID 0 and needs write access to this directory. The generation services mount the same files read-only and need read access as UID 10001.
 
 ### Reuse weights when upgrading
 
@@ -42,8 +42,10 @@ CUDA runtime needs a compatible NVIDIA GPU, driver and NVIDIA Container Toolkit.
 
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
-| `IMAGIES_IDLE_TIMEOUT` | `5m` | CPU idle timeout before auto-unload |
-| `IMAGIES_CUDA_IDLE_TIMEOUT` | `5m` | CUDA idle timeout before auto-unload |
+| `IMAGIES_IDLE_TIMEOUT` | `5m` | CPU generation idle timeout |
+| `IMAGIES_CUDA_IDLE_TIMEOUT` | `5m` | CUDA generation idle timeout |
+| `IMAGIES_VISION_IDLE_TIMEOUT_SECONDS` | `300` | CPU analysis and upscale idle timeout in seconds |
+| `IMAGIES_CUDA_VISION_IDLE_TIMEOUT_SECONDS` | `300` | CUDA analysis and upscale idle timeout in seconds |
 | `IMAGIES_MEM_LIMIT` | `12g` | CPU container memory limit |
 | `IMAGIES_MEMSWAP_LIMIT` | `24g` | CPU container memory + swap limit |
 | `IMAGIES_CPUS` | `4.0` | CPU container CPU limit |
@@ -83,6 +85,6 @@ Before the services start, the `imagies-upscale-pull` and `imagies-cuda-upscale-
 
 The tool downloads the source image itself. It accepts `http` and `https` URLs that resolve to public addresses, up to 20 MiB, and refuses loopback, private and other internal addresses. Images in this gateway's own storage are read over the internal network. The result may have at most `IMAGIES_MAX_PIXELS` pixels (`IMAGIES_CUDA_MAX_PIXELS` on CUDA), 64 million by default, so a 4x upscale fits sources up to about 2000x2000. Imagies 0.3.0 ignores the setting and keeps a fixed limit of 16 million. Imagies keeps the source and result in a 1 GiB in-memory directory, and the tool deletes both after each call.
 
-Each call takes the CPU or CUDA hardware lock and unloads competing models first, like image generation. It also unloads the Imagies generation model before upscaling. The next generation request loads it again.
+Each call takes the CPU or CUDA hardware lock and unloads competing models first, like image generation. It also unloads the Imagies generation model before upscaling. The next generation request loads it again. The upscaler releases its own model after five idle minutes by default. On the internal Imagies API, `DELETE /v1/upscalers/model` releases just the upscaler, or returns HTTP 409 during an upscale request.
 
 ---

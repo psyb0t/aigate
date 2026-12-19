@@ -1169,7 +1169,7 @@ services:
   imagies:
     logging: *docker-logging
     profiles: ["imagies"]
-    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:v0.4.0}
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
     read_only: true
@@ -1194,6 +1194,7 @@ services:
       MODEL_PREFIX: "local-imagies-cpu-"
       EXTRA_ARGS: "-t,-1"
       IDLE_TIMEOUT: ${IMAGIES_IDLE_TIMEOUT:-5m}
+      IMAGIES_VISION_IDLE_TIMEOUT_SECONDS: ${IMAGIES_VISION_IDLE_TIMEOUT_SECONDS:-300}
       LOAD_TIMEOUT: ${IMAGIES_LOAD_TIMEOUT:-10m}
       VERBOSE: ${IMAGIES_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_LOG_LEVEL:-info}
@@ -1216,7 +1217,7 @@ services:
   imagies-cuda:
     logging: *docker-logging
     profiles: ["imagies-cuda"]
-    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:v0.4.0-cuda}
     command: ["uvicorn", "imagies.server:app", "--host", "0.0.0.0", "--port", "7234"]
     init: true
     read_only: true
@@ -1240,6 +1241,7 @@ services:
       MODEL_PREFIX: "local-imagies-cuda-"
       EXTRA_ARGS: "--clip-on-cpu,--diffusion-fa"
       IDLE_TIMEOUT: ${IMAGIES_CUDA_IDLE_TIMEOUT:-5m}
+      IMAGIES_VISION_IDLE_TIMEOUT_SECONDS: ${IMAGIES_CUDA_VISION_IDLE_TIMEOUT_SECONDS:-300}
       LOAD_TIMEOUT: ${IMAGIES_CUDA_LOAD_TIMEOUT:-10m}
       VERBOSE: ${IMAGIES_CUDA_VERBOSE:-false}
       LOG_LEVEL: ${IMAGIES_CUDA_LOG_LEVEL:-info}
@@ -1288,13 +1290,13 @@ services:
       networks:
         - aigate-public
     profiles: ["imagies"]
-    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:v0.4.0}
     command: ["generation-cpu"]
 
   imagies-cuda-pull:
     <<: *imagies-weight-pull
     profiles: ["imagies-cuda"]
-    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:v0.4.0-cuda}
     command: ["generation-cuda"]
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
@@ -1304,7 +1306,7 @@ services:
   imagies-upscale-pull:
     <<: *imagies-weight-pull
     profiles: ["imagies"]
-    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:latest}
+    image: ${IMAGIES_GENERATION_CPU_IMAGE:-psyb0t/imagies:v0.4.0}
     entrypoint: ["sh", "-c"]
     command: ['[ "$$IMAGIES_UPSCALERS" = none ] || exec python -m imagies.models upscale']
     environment:
@@ -1315,7 +1317,7 @@ services:
   imagies-cuda-upscale-pull:
     <<: *imagies-weight-pull
     profiles: ["imagies-cuda"]
-    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:latest-cuda}
+    image: ${IMAGIES_GENERATION_CUDA_IMAGE:-psyb0t/imagies:v0.4.0-cuda}
     entrypoint: ["sh", "-c"]
     command: ['[ "$$IMAGIES_UPSCALERS" = none ] || exec python -m imagies.models upscale']
     environment:
