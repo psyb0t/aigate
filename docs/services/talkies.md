@@ -3,7 +3,11 @@
 > Profile flags: `TALKIES=1` (CPU) / `TALKIES_CUDA=1` (NVIDIA GPU).
 > One container, both endpoints: `/v1/audio/transcriptions` and `/v1/audio/speech`.
 
-External image: [`psyb0t/talkies`](https://github.com/psyb0t/docker-talkies) (`v0.22.0` for CPU, `latest-cuda` for CUDA). CPU image ships **13 models**, eleven ASR (`whisper-large-v3`, `whisper-large-v3-turbo`, `canary-180m-flash`, `nemotron-3.5-asr-0.6b` via parakeet.cpp, the four English Sherpa-ONNX Zipformer variants `sherpa-zipformer-en-left-64` / `-left-128` / `-int8-left-64` / `-int8-left-128`, `vosk-small-en-us-0.15`, and two phoneme recognizers `wav2vec2-xlsr-53-espeak` and `zipa-ipa` that emit IPA phones with no lexicon) plus two TTS (`kokoro-82m` PyTorch and `kokoro-82m-nvidia` ONNXRuntime). The CUDA image adds Parakeet-TDT, Canary-1B-Flash, Canary-Qwen-2.5B SALM, the full Qwen3-TTS line (Base 0.6B + Base 1.7B + CustomVoice 0.6B + CustomVoice 1.7B + VoiceDesign 1.7B), and `chatterbox-turbo` (expressive English TTS with inline emotion tags). The Sherpa variants use the CUDA execution provider in the CUDA image; Kokoro stays CPU-bound in both images.
+Aigate uses [Talkies v0.23.0](https://github.com/psyb0t/docker-talkies) on CPU
+and CUDA. The CPU profile exposes Whisper, Nemotron, Sherpa-ONNX, Vosk,
+Canary, phoneme recognition and both Kokoro voices. The CUDA profile also
+exposes Parakeet TDT, the larger Canary models, Qwen3-TTS and Chatterbox Turbo.
+Kokoro runs on CPU in both profiles.
 
 ## Direct API routes
 
@@ -65,6 +69,32 @@ TALKIES_CUDA_MODEL_CONCURRENCY=index-tts-2.5=1,zonos3-mini=1
 ```
 
 Use the raw model IDs with `POST /talkies-cuda/v1/audio/speech`. Both models read custom WAV files from the existing Talkies voice directory. IndexTTS takes an optional second voice ID in `emotion_voice` or a text direction in `instructions`. ZONOS3 Mini takes `voice_controls`, such as `{"happy": 3, "pace": 1}`. The [Talkies model guide](https://psyb0t.github.io/docker-talkies/models/#expressive-cloning) lists the supported languages and controls.
+
+### OmniVoice and VibeVoice
+
+Add `omnivoice` or `vibevoice-1.5b` to the complete CUDA model list in
+`TALKIES_CUDA_ENABLED_MODELS`. Keep the slugs you already use in that list.
+For a local build, set `TALKIES_CUDA_IMAGE` to its image tag.
+
+Send requests to `POST /talkies-cuda/v1/audio/speech` with the raw model ID.
+OmniVoice clones a custom voice from its WAV and matching `.txt`. Put
+`[laughter]` or `[sigh]` in `input` for expressive sounds. Its checkpoint is
+[noncommercial](https://huggingface.co/k2-fsa/OmniVoice#license).
+
+For a VibeVoice duet, start each line with `[S1]` or `[S2]` and pass the voice
+IDs in order through `config.extra.speaker_voices`:
+
+```json
+{
+  "model": "vibevoice-1.5b",
+  "input": "[S1] Did the build pass?\n[S2] Yes. I even wrote a test.",
+  "config": {"extra": {"speaker_voices": ["voice-one", "voice-two"]}},
+  "response_format": "wav"
+}
+```
+
+Use `GET /talkies-cuda/v1/audio/voices` to find available voice IDs and
+`GET /talkies-cuda/v1/audio/speech/config/{model_id}` to inspect model settings.
 
 ### VoxCPM2
 
@@ -221,8 +251,8 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 | `TALKIES_LOAD_TIMEOUT` / `TALKIES_CUDA_LOAD_TIMEOUT` | `5m` | Max wait for model load before the request errors |
 | `TALKIES_MAX_UPLOAD_BYTES` / `TALKIES_CUDA_MAX_UPLOAD_BYTES` | `104857600` | Max audio upload size (bytes) |
 | `TALKIES_LOG_LEVEL` / `TALKIES_CUDA_LOG_LEVEL` | `INFO` | Log level |
-| `TALKIES_CUDA_IMAGE` | `psyb0t/talkies:latest-cuda` | CUDA service image. Set this to use a local build. |
-| `TALKIES_CUDA_ENABLED_MODELS` | _empty_ | CUDA model allowlist. An empty value enables the default registry, excluding opt-in models. |
+| `TALKIES_IMAGE` / `TALKIES_CUDA_IMAGE` | `psyb0t/talkies:v0.23.0` / `psyb0t/talkies:v0.23.0-cuda` | Override the CPU or CUDA image to use a local build. |
+| `TALKIES_ENABLED_MODELS` / `TALKIES_CUDA_ENABLED_MODELS` | Aigate's bundled CPU or CUDA model list | Comma-separated complete model allowlist. Aigate retains both Kokoro voices and the existing Qwen3 and Chatterbox models on CUDA. Add optional models explicitly. |
 | `TALKIES_PRELOAD` / `TALKIES_CUDA_PRELOAD` | _empty_ | Comma-separated model_ids to load at boot |
 | `TALKIES_VAD_CHUNK_THRESHOLD` / `TALKIES_CUDA_VAD_CHUNK_THRESHOLD` | `30` | Audio length (seconds) above which VAD chunking kicks in |
 | `TALKIES_VAD_MAX_SPEECH` / `TALKIES_CUDA_VAD_MAX_SPEECH` | `28` | Max chunk length fed to a single forward pass |

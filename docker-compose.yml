@@ -919,13 +919,14 @@ services:
   talkies:
     logging: *docker-logging
     profiles: ["talkies"]
-    image: psyb0t/talkies:v0.22.0
+    image: ${TALKIES_IMAGE:-psyb0t/talkies:v0.23.0}
     restart: unless-stopped
     mem_limit: ${TALKIES_MEM_LIMIT:-8g}
     memswap_limit: ${TALKIES_MEMSWAP_LIMIT:-16g}
     cpus: ${TALKIES_CPUS:-4.0}
     environment:
       TALKIES_DEVICE: cpu
+      TALKIES_ENABLED_MODELS: ${TALKIES_ENABLED_MODELS:-canary-180m-flash,kokoro-82m,kokoro-82m-nvidia,nemotron-3.5-asr-0.6b,nemotron-labs-unified-asr-0.6b,sherpa-zipformer-en-int8-left-128,sherpa-zipformer-en-int8-left-64,sherpa-zipformer-en-left-128,sherpa-zipformer-en-left-64,vosk-small-en-us-0.15,wav2vec2-xlsr-53-espeak,whisper-large-v3,whisper-large-v3-turbo,zipa-ipa}
       # Direct nginx access is authenticated by Talkies itself. Health remains
       # intentionally unauthenticated so Docker can probe it.
       TALKIES_AUTH_TOKEN: ${TALKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies}}
@@ -984,7 +985,7 @@ services:
   talkies-cuda:
     logging: *docker-logging
     profiles: ["talkies-cuda"]
-    image: ${TALKIES_CUDA_IMAGE:-psyb0t/talkies:latest-cuda}
+    image: ${TALKIES_CUDA_IMAGE:-psyb0t/talkies:v0.23.0-cuda}
     restart: unless-stopped
     # NeMo models load through host RAM before moving to the GPU. Measured
     # peak (anon): canary-1b-flash 7.4g, canary-qwen-2.5b 7.3g, parakeet 5.5g.
@@ -993,7 +994,7 @@ services:
     cpus: ${TALKIES_CUDA_CPUS:-4.0}
     environment:
       TALKIES_DEVICE: cuda
-      TALKIES_ENABLED_MODELS: ${TALKIES_CUDA_ENABLED_MODELS:-}
+      TALKIES_ENABLED_MODELS: ${TALKIES_CUDA_ENABLED_MODELS:-canary-180m-flash,canary-1b-flash,canary-qwen-2.5b,chatterbox-turbo,kokoro-82m,kokoro-82m-nvidia,nemotron-3.5-asr-0.6b,nemotron-labs-unified-asr-0.6b,parakeet-tdt-0.6b-v3,qwen3-tts-0.6b,qwen3-tts-0.6b-custom,qwen3-tts-1.7b,qwen3-tts-1.7b-custom,qwen3-tts-1.7b-design,sherpa-zipformer-en-int8-left-128,sherpa-zipformer-en-int8-left-64,sherpa-zipformer-en-left-128,sherpa-zipformer-en-left-64,vosk-small-en-us-0.15,wav2vec2-xlsr-53-espeak,whisper-large-v3,whisper-large-v3-turbo,zipa-ipa}
       TALKIES_AUTH_TOKEN: ${TALKIES_CUDA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies-cuda}}
       TALKIES_MODEL_TTL: ${TALKIES_CUDA_MODEL_TTL:-10m}
       # See the CPU variant for the sizing rationale. The global 2 only holds

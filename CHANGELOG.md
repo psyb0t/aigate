@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here.
 
+## [v15.4.0] (2026-12-19)
+
+### Added
+
+- Choose a locally built CPU Talkies image with `TALKIES_IMAGE` and select
+  its models with `TALKIES_ENABLED_MODELS`.
+- Opt in to OmniVoice cloning and VibeVoice dialogue on CUDA. Call both
+  through `POST /talkies-cuda/v1/audio/speech`.
+
+### Changed
+
+- Update both Talkies profiles to v0.23.0 and preserve the existing default
+  model selections.
+
 ## [v15.3.0] (2026-12-18)
 
 ### Added
