@@ -42,6 +42,8 @@ Default HTTP port is 80 (`http://<host>.<tailnet>/`). Change with `TS_SERVE_PORT
 
 ### Notes
 
+The gateway uses Tailscale 1.106.6. Aigate uses the hybrid post-quantum tunnel handshake automatically with peers running Tailscale 1.106 or later. [Tailscale documentation](https://tailscale.com/docs/concepts/post-quantum-cryptography)
+
 - Serve uses HTTP over the WireGuard-encrypted tailnet. Browser OAuth outside localhost requires HTTPS; configure a TLS reverse proxy and set `PROXY_BASE_URL` to its browser-facing origin. See [MCP OAuth setup](../mcp-oauth.md).
 - The container needs `NET_ADMIN`, `NET_RAW`, and `/dev/net/tun` for kernel networking.
 - Forwarding sysctls (`net.ipv4.ip_forward=1`, `net.ipv6.conf.all.forwarding=1`) are set so subnet-routing and exit-node modes work if you add `--advertise-routes=...` or `--advertise-exit-node` via `TS_EXTRA_ARGS`.

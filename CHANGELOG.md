@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [v15.5.1] (2026-12-24)
+
+### Changed
+
+- Update the Tailscale sidecar and egress gateway to 1.106.6. Aigate automatically uses the hybrid post-quantum tunnel handshake with peers on Tailscale 1.106 or later.
+
 ## [v15.5.0] (2026-12-19)
 
 ### Changed

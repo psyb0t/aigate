@@ -1969,7 +1969,7 @@ services:
   tailscale:
     logging: *docker-logging
     profiles: ["tailscale"]
-    image: tailscale/tailscale:v1.82.0
+    image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
     restart: unless-stopped
     mem_limit: ${TAILSCALE_MEM_LIMIT:-256m}
     memswap_limit: ${TAILSCALE_MEMSWAP_LIMIT:-512m}
