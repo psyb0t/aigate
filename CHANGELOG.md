@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [v15.6.0] (2026-12-31)
+
+### Changed
+
+- Use Talkies v0.24.1 for CPU and CUDA. Opt in to TinyASR speech recognition in 73 languages by adding a `tinyasr-<pack>` model to `TALKIES_ENABLED_MODELS` or `TALKIES_CUDA_ENABLED_MODELS`. Nemotron file transcripts no longer contain language tags after each sentence.
+
 ## [v15.5.1] (2026-12-24)
 
 ### Changed

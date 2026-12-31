@@ -3,7 +3,7 @@
 > Profile flags: `TALKIES=1` (CPU) / `TALKIES_CUDA=1` (NVIDIA GPU).
 > One container, both endpoints: `/v1/audio/transcriptions` and `/v1/audio/speech`.
 
-Aigate uses [Talkies v0.23.0](https://github.com/psyb0t/docker-talkies) on CPU
+Aigate uses [Talkies v0.24.1](https://github.com/psyb0t/docker-talkies) on CPU
 and CUDA. The CPU profile exposes Whisper, Nemotron, Sherpa-ONNX, Vosk,
 Canary, phoneme recognition and both Kokoro voices. The CUDA profile also
 exposes Parakeet TDT, the larger Canary models, Qwen3-TTS and Chatterbox Turbo.
@@ -251,7 +251,7 @@ The stream is intentionally distinct from multipart transcription: it accepts on
 | `TALKIES_LOAD_TIMEOUT` / `TALKIES_CUDA_LOAD_TIMEOUT` | `5m` | Max wait for model load before the request errors |
 | `TALKIES_MAX_UPLOAD_BYTES` / `TALKIES_CUDA_MAX_UPLOAD_BYTES` | `104857600` | Max audio upload size (bytes) |
 | `TALKIES_LOG_LEVEL` / `TALKIES_CUDA_LOG_LEVEL` | `INFO` | Log level |
-| `TALKIES_IMAGE` / `TALKIES_CUDA_IMAGE` | `psyb0t/talkies:v0.23.0` / `psyb0t/talkies:v0.23.0-cuda` | Override the CPU or CUDA image to use a local build. |
+| `TALKIES_IMAGE` / `TALKIES_CUDA_IMAGE` | `psyb0t/talkies:v0.24.1` / `psyb0t/talkies:v0.24.1-cuda` | Override the CPU or CUDA image to use a local build. |
 | `TALKIES_ENABLED_MODELS` / `TALKIES_CUDA_ENABLED_MODELS` | Aigate's bundled CPU or CUDA model list | Comma-separated complete model allowlist. Aigate retains both Kokoro voices and the existing Qwen3 and Chatterbox models on CUDA. Add optional models explicitly. |
 | `TALKIES_PRELOAD` / `TALKIES_CUDA_PRELOAD` | _empty_ | Comma-separated model_ids to load at boot |
 | `TALKIES_VAD_CHUNK_THRESHOLD` / `TALKIES_CUDA_VAD_CHUNK_THRESHOLD` | `30` | Audio length (seconds) above which VAD chunking kicks in |
