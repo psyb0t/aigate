@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [v15.7.0] (2027-01-01)
+
+### Added
+
+- Run Talkies, Imagies, Flickies, and Audiolla in separate stacks with CPU or CUDA origin URLs. Aigate uses the chosen backend for inference, MCP, and unload calls. Setting an origin enables the integration and skips starting its bundled container.
+
 ## [v15.6.0] (2026-12-31)
 
 ### Changed

@@ -38,6 +38,13 @@ Env vars: `FLICKIES_AUTH_TOKEN`, `FLICKIES_DEVICE`, `FLICKIES_ENABLED_ENGINES`, 
 ---
 
 
+## Run Flickies in a separate stack
+
+Set `FLICKIES_URL` (CPU) or `FLICKIES_CUDA_URL` (CUDA) in Aigate's `.env`. For example, `FLICKIES_CUDA_URL=http://flickies-cuda-pool:8000`.
+Set an HTTP(S) origin reachable from Aigate's containers, with no path, trailing slash, or credentials. An HTTPS origin needs a trusted certificate. A URL enables that variant and Aigate's Make targets skip its bundled container, even if its local enable flag is still set. Stop the old bundled container before moving the workload if both stacks share hardware.
+
+The existing gateway prefixes and MCP tool names stay the same. Set `FLICKIES_AUTH_TOKEN` to match the external backend's bearer token. Direct gateway calls forward the caller's token. Aigate uses the service token for MCP and unload calls. The MCP client sends `Host: 127.0.0.1:8000` for the backend's FastMCP allowlist. If the external origin is a reverse proxy, it must route that header for `/v1/mcp/`.
+
 ## Usage
 
 ### Lipsync + face restore chain (flickies-cuda)

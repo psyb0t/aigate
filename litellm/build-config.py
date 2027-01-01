@@ -11,8 +11,10 @@ Usage: python3 litellm/build-config.py
 import ipaddress
 import json
 import os
+import re
 import sys
 from typing import NoReturn
+from urllib.parse import urlsplit
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 
@@ -28,6 +30,22 @@ BASE_PATH = os.path.join(CONFIG_DIR, "base.yaml")
 FALLBACKS_PATH = os.path.join(CONFIG_DIR, "fallbacks.json")
 
 PREFIX = "[build-config]"
+MEDIA_PROVIDERS = {
+    "talkies": ("TALKIES", 8000),
+    "talkies-cuda": ("TALKIES_CUDA", 8000),
+    "imagies": ("IMAGIES", 7234),
+    "imagies-cuda": ("IMAGIES_CUDA", 7234),
+}
+MEDIA_MCP_FLAGS = {
+    "audiolla": "AUDIOLLA",
+    "audiolla-cuda": "AUDIOLLA_CUDA",
+    "flickies": "FLICKIES",
+    "flickies-cuda": "FLICKIES_CUDA",
+}
+MEDIA_FLAGS = (*[flag for flag, _ in MEDIA_PROVIDERS.values()], *MEDIA_MCP_FLAGS.values())
+HTTP_ORIGIN = re.compile(
+    r"https?://(?:[a-zA-Z0-9_.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?"
+)
 PROXY_SUBNET_DEFAULTS = {
     "AIGATE_PROXY_SUBNET": "172.30.255.240/29",
     "AIGATE_INGRESS_SUBNET": "172.30.255.232/29",
@@ -123,6 +141,28 @@ def decidealot_clm_enabled(env):
     return has_decidealot and env.get("DECIDEALOT_CLM_ENABLED", "").strip() != "false"
 
 
+def media_enabled(env, flag):
+    return is_flag(env, flag) or is_set(env, f"{flag}_URL")
+
+
+def media_origins(env: dict[str, str]) -> dict[str, str]:
+    origins = {}
+    flags = {name: flag for name, (flag, _) in MEDIA_PROVIDERS.items()}
+    for provider, flag in (flags | MEDIA_MCP_FLAGS).items():
+        key = f"{flag}_URL"
+        origin = env.get(key, "")
+        if not origin:
+            continue
+        try:
+            valid = HTTP_ORIGIN.fullmatch(origin) and urlsplit(origin).port != 0
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError(f"{key} must be an HTTP(S) origin without a trailing slash")
+        origins[provider] = origin
+    return origins
+
+
 def active_providers(env):
     checks = [
         ("openai",        lambda e: is_flag(e, "OPENAI")),
@@ -137,10 +177,10 @@ def active_providers(env):
         ("groq",          lambda e: is_flag(e, "GROQ")),
         ("ollama",        lambda e: is_flag(e, "OLLAMA")),
         ("ollama-cuda",     lambda e: is_flag(e, "OLLAMA_CUDA")),
-        ("talkies",        lambda e: is_flag(e, "TALKIES")),
-        ("talkies-cuda",   lambda e: is_flag(e, "TALKIES_CUDA")),
-        ("imagies",          lambda e: is_flag(e, "IMAGIES")),
-        ("imagies-cuda",     lambda e: is_flag(e, "IMAGIES_CUDA")),
+        ("talkies",        lambda e: media_enabled(e, "TALKIES")),
+        ("talkies-cuda",   lambda e: media_enabled(e, "TALKIES_CUDA")),
+        ("imagies",          lambda e: media_enabled(e, "IMAGIES")),
+        ("imagies-cuda",     lambda e: media_enabled(e, "IMAGIES_CUDA")),
         ("vllm",           lambda e: is_flag(e, "VLLM")),
         ("vllm-cuda",      lambda e: is_flag(e, "VLLM_CUDA")),
         ("llamacpp",       lambda e: is_flag(e, "LLAMACPP")),
@@ -166,13 +206,14 @@ def active_mcp_servers(env):
         ("predictalot-cuda", lambda e: is_flag(e, "PREDICTALOT_CUDA")),
         ("decidealot",       lambda e: is_flag(e, "DECIDEALOT")),
         ("decidealot-cuda",  lambda e: is_flag(e, "DECIDEALOT_CUDA")),
-        ("audiolla",      lambda e: is_flag(e, "AUDIOLLA")),
-        ("audiolla-cuda", lambda e: is_flag(e, "AUDIOLLA_CUDA")),
-        ("flickies",      lambda e: is_flag(e, "FLICKIES")),
-        ("flickies-cuda", lambda e: is_flag(e, "FLICKIES_CUDA")),
+        ("audiolla",      lambda e: media_enabled(e, "AUDIOLLA")),
+        ("audiolla-cuda", lambda e: media_enabled(e, "AUDIOLLA_CUDA")),
+        ("flickies",      lambda e: media_enabled(e, "FLICKIES")),
+        ("flickies-cuda", lambda e: media_enabled(e, "FLICKIES_CUDA")),
         ("mcp",           lambda e: any(
-            is_flag(e, f) for f in ("HUGGINGFACE", "OPENAI", "TALKIES", "TALKIES_CUDA", "IMAGIES", "IMAGIES_CUDA", "SEARXNG")
-        )),
+            is_flag(e, f) for f in ("HUGGINGFACE", "OPENAI", "SEARXNG")
+        ) or any(media_enabled(e, flag) for flag, _ in MEDIA_PROVIDERS.values())
+          or any(is_set(e, f"{flag}_URL") for flag in MEDIA_MCP_FLAGS.values())),
     ]
     return [name for name, check in checks if check(env)]
 
@@ -255,8 +296,13 @@ def extract_model_names(provider_text):
 
 def main():
     env = load_env(ENV_PATH)
+    for flag in MEDIA_FLAGS:
+        for key in (flag, f"{flag}_URL", f"{flag}_AUTH_TOKEN"):
+            if key in os.environ:
+                env[key] = os.environ[key]
     try:
         proxy_config = proxy_settings(env)
+        origins = media_origins(env)
     except ValueError as error:
         die(str(error))
 
@@ -276,6 +322,13 @@ def main():
     for provider in providers:
         path = os.path.join(PROVIDERS_DIR, f"{provider}.yaml")
         text = read_file(path)
+        if provider in origins:
+            flag, port = MEDIA_PROVIDERS[provider]
+            local_api = f"http://{provider}:{port}/v1"
+            external_api = json.dumps(f"{origins[provider]}/v1")
+            text = text.replace(f"api_base: {local_api}\n", f"api_base: {external_api}\n")
+            if flag.startswith("IMAGIES") and is_set(env, f"{flag}_AUTH_TOKEN"):
+                text = text.replace("api_key: unused\n", f"api_key: os.environ/{flag}_AUTH_TOKEN\n")
         model_list_parts.append(text.rstrip("\n"))
         names = extract_model_names(text)
         active_model_names.update(names)
@@ -292,6 +345,9 @@ def main():
         for server_name in mcp_names:
             path = os.path.join(MCP_DIR, f"{server_name}.yaml")
             text = read_file(path)
+            if server_name in origins:
+                upstream = json.dumps(f"{origins[server_name]}/v1/mcp/")
+                text = text.replace(f'url: "http://{server_name}:8000/v1/mcp/"', f"url: {upstream}")
             mcp_parts.append(indent_block(text.rstrip("\n")))
         mcp_block = "\nmcp_servers:\n" + "\n".join(mcp_parts) + "\n"
 

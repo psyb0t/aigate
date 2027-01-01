@@ -4,6 +4,13 @@ Aigate uses [Imagies](https://github.com/psyb0t/docker-imagies) for local image 
 
 The CPU service and its download job use `IMAGIES_GENERATION_CPU_IMAGE`, which defaults to `psyb0t/imagies:v0.4.0`. The CUDA pair use `IMAGIES_GENERATION_CUDA_IMAGE`, which defaults to `psyb0t/imagies:v0.4.0-cuda`. Supply a published tag or build and load those images from the Imagies checkout before starting the profiles. The weights directory is `${DATA_DIR}/imagies` (`.data/imagies` by default). Set `DATA_DIR_IMAGIES` to use a different host directory. Compose mounts that directory at `/data/models/generation`. The downloader runs as UID 0 and needs write access to this directory. The generation services mount the same files read-only and need read access as UID 10001.
 
+### Run Imagies in a separate stack
+
+Set `IMAGIES_URL` (CPU) or `IMAGIES_CUDA_URL` (CUDA) in Aigate's `.env`. For example, `IMAGIES_CUDA_URL=http://imagies-cuda-pool:7234`.
+Set an HTTP(S) origin reachable from Aigate's containers, with no path, trailing slash, or credentials. An HTTPS origin needs a trusted certificate. A URL enables that variant and Aigate's Make targets skip its bundled container, even if its local enable flag is still set. Stop the old bundled container before moving the workload if both stacks share hardware.
+
+The OpenAI image routes, upscaling tools, model preload, and unload calls all use those origins. Set `IMAGIES_AUTH_TOKEN` or `IMAGIES_CUDA_AUTH_TOKEN` if the external backend requires a bearer token. The external service needs the models and upscalers that Aigate advertises.
+
 ### Reuse weights when upgrading
 
 The CPU and CUDA services share a single weights directory. If your weights already live under `.data/imagies`, keep using that directory. Otherwise set `DATA_DIR_IMAGIES` to your existing weights directory before starting the profile. See the [upgrading guide](../setup.md#upgrade-the-imagies-integration) for the setting and model ID changes.

@@ -191,18 +191,21 @@ async def _unload_cpu_llm():
             logger.warning("[resource_manager] cpu-llm unload error: %s", e)
 
 
-_IMAGIES_CUDA_URL = "http://imagies-cuda:7234"
-_IMAGIES_CPU_URL = "http://imagies:7234"
+_IMAGIES_CUDA_URL = os.environ.get("IMAGIES_CUDA_URL") or "http://imagies-cuda:7234"
+_IMAGIES_CPU_URL = os.environ.get("IMAGIES_URL") or "http://imagies:7234"
 _IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 _MEDIA_UNLOAD_PATH = "/v1/unload"
 _UNLOAD_UNSUPPORTED = frozenset({404, 405})
 
 
-async def _unload_imagies_model(client: httpx.AsyncClient, base_url: str) -> httpx.Response:
-    response = await client.post(f"{base_url}{_MEDIA_UNLOAD_PATH}")
+async def _unload_imagies_model(
+    client: httpx.AsyncClient, base_url: str, token_env: str = "",
+) -> httpx.Response:
+    headers = _service_bearer_headers(token_env)
+    response = await client.post(f"{base_url}{_MEDIA_UNLOAD_PATH}", headers=headers)
     if response.status_code not in _UNLOAD_UNSUPPORTED:
         return response
-    return await client.delete(f"{base_url}{_IMAGIES_MODEL_PATH}")
+    return await client.delete(f"{base_url}{_IMAGIES_MODEL_PATH}", headers=headers)
 
 
 async def _unload_cuda_img():
@@ -210,7 +213,7 @@ async def _unload_cuda_img():
     logger.warning("[resource_manager] unloading cuda-img (imagies-cuda)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await _unload_imagies_model(client, _IMAGIES_CUDA_URL)
+            r = await _unload_imagies_model(client, _IMAGIES_CUDA_URL, "IMAGIES_CUDA_AUTH_TOKEN")
             if r.status_code == 409:
                 logger.warning("[resource_manager] cuda-img: busy, skipped unload")
                 return
@@ -225,7 +228,7 @@ async def _unload_cpu_img():
     logger.warning("[resource_manager] unloading cpu-img (imagies)")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            r = await _unload_imagies_model(client, _IMAGIES_CPU_URL)
+            r = await _unload_imagies_model(client, _IMAGIES_CPU_URL, "IMAGIES_AUTH_TOKEN")
             if r.status_code == 409:
                 logger.warning("[resource_manager] cpu-img: busy, skipped unload")
                 return
@@ -239,7 +242,12 @@ async def _preload_imagies(base_url: str, model_id: str) -> None:
     """Warm the model while holding the hardware lock so generation starts ready."""
     async with httpx.AsyncClient(timeout=180.0) as client:
         try:
-            r = await client.put(f"{base_url}{_IMAGIES_MODEL_PATH}", json={"model": model_id})
+            token_env = "IMAGIES_CUDA_AUTH_TOKEN" if model_id.startswith(_CUDA_IMG_PREFIX) else "IMAGIES_AUTH_TOKEN"
+            r = await client.put(
+                f"{base_url}{_IMAGIES_MODEL_PATH}",
+                json={"model": model_id},
+                headers=_service_bearer_headers(token_env),
+            )
             if r.is_success:
                 logger.warning(
                     "[resource_manager] imagies preloaded model=%s body=%s",
@@ -270,8 +278,8 @@ def _imagies_url_for(model: str, group: str) -> str | None:
 # litellm/config/providers/talkies{,-cuda}.yaml (which mirrors the
 # talkies image's enabled ENABLE_<MODEL> flag set). When adding a model
 # upstream, also add it here so the resource_manager actually evicts it.
-_TALKIES_CUDA_URL = "http://talkies-cuda:8000"
-_TALKIES_CPU_URL = "http://talkies:8000"
+_TALKIES_CUDA_URL = os.environ.get("TALKIES_CUDA_URL") or "http://talkies-cuda:8000"
+_TALKIES_CPU_URL = os.environ.get("TALKIES_URL") or "http://talkies:8000"
 _TALKIES_AUTH_TOKEN = os.environ.get("TALKIES_AUTH_TOKEN", "")
 _TALKIES_CUDA_AUTH_TOKEN = os.environ.get("TALKIES_CUDA_AUTH_TOKEN", "")
 _TALKIES_CUDA_MODELS = [
@@ -439,8 +447,12 @@ async def _unload_cpu_llamacpp():
 # audiolla — POST /v1/unload evicts every loaded engine at once. Same
 # contract on CPU and CUDA image. No enumeration needed — audiolla
 # handles the walk internally and returns {"unloaded": [<slugs>]}.
-_AUDIOLLA_CUDA_URL = "http://audiolla-cuda:8000"
-_AUDIOLLA_CPU_URL = "http://audiolla:8000"
+_AUDIOLLA_CUDA_URL = os.environ.get("AUDIOLLA_CUDA_URL") or "http://audiolla-cuda:8000"
+_AUDIOLLA_CPU_URL = os.environ.get("AUDIOLLA_URL") or "http://audiolla:8000"
+
+
+_AUDIOLLA_TOKEN = os.environ.get("AUDIOLLA_AUTH_TOKEN") or os.environ.get("AIGATE_TOKEN", "")
+_FLICKIES_TOKEN = os.environ.get("FLICKIES_AUTH_TOKEN") or os.environ.get("AIGATE_TOKEN", "")
 
 
 def _aigate_bearer_headers() -> dict:
@@ -481,23 +493,23 @@ async def _unload_via_bulk(
 async def _unload_cuda_audiolla():
     """Evict every engine loaded on audiolla-cuda to free VRAM."""
     logger.warning("[resource_manager] unloading cuda-audiolla engines")
-    await _unload_via_bulk(_AUDIOLLA_CUDA_URL, "cuda-audiolla")
+    await _unload_via_bulk(_AUDIOLLA_CUDA_URL, "cuda-audiolla", _AUDIOLLA_TOKEN)
 
 
 async def _unload_cpu_audiolla():
     """Evict every engine loaded on audiolla to free RAM."""
     logger.warning("[resource_manager] unloading cpu-audiolla engines")
-    await _unload_via_bulk(_AUDIOLLA_CPU_URL, "cpu-audiolla")
+    await _unload_via_bulk(_AUDIOLLA_CPU_URL, "cpu-audiolla", _AUDIOLLA_TOKEN)
 
 
 # Legacy Flickies images require per-engine eviction.
-_FLICKIES_CUDA_URL = "http://flickies-cuda:8000"
-_FLICKIES_CPU_URL = "http://flickies:8000"
+_FLICKIES_CUDA_URL = os.environ.get("FLICKIES_CUDA_URL") or "http://flickies-cuda:8000"
+_FLICKIES_CPU_URL = os.environ.get("FLICKIES_URL") or "http://flickies:8000"
 
 
-async def _unload_via_engines_delete(base_url: str, group: str) -> None:
+async def _unload_via_engines_delete(base_url: str, group: str, auth_token: str) -> None:
     """Enumerate GET /v1/engines, DELETE the ones marked loaded."""
-    headers = _aigate_bearer_headers()
+    headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
             r = await client.get(f"{base_url}/v1/engines", headers=headers)
@@ -550,15 +562,15 @@ async def _unload_via_engines_delete(base_url: str, group: str) -> None:
 async def _unload_cuda_flickies():
     """Evict every engine loaded on flickies-cuda to free VRAM."""
     logger.warning("[resource_manager] unloading cuda-flickies engines")
-    if not await _unload_via_bulk(_FLICKIES_CUDA_URL, "cuda-flickies"):
-        await _unload_via_engines_delete(_FLICKIES_CUDA_URL, "cuda-flickies")
+    if not await _unload_via_bulk(_FLICKIES_CUDA_URL, "cuda-flickies", _FLICKIES_TOKEN):
+        await _unload_via_engines_delete(_FLICKIES_CUDA_URL, "cuda-flickies", _FLICKIES_TOKEN)
 
 
 async def _unload_cpu_flickies():
     """Evict every engine loaded on flickies to free RAM."""
     logger.warning("[resource_manager] unloading cpu-flickies engines")
-    if not await _unload_via_bulk(_FLICKIES_CPU_URL, "cpu-flickies"):
-        await _unload_via_engines_delete(_FLICKIES_CPU_URL, "cpu-flickies")
+    if not await _unload_via_bulk(_FLICKIES_CPU_URL, "cpu-flickies", _FLICKIES_TOKEN):
+        await _unload_via_engines_delete(_FLICKIES_CPU_URL, "cpu-flickies", _FLICKIES_TOKEN)
 
 
 # predictalot + decidealot: POST /v1/models/unload releases every resident

@@ -18,7 +18,7 @@ The direct routes preserve Talkies' raw API and model slugs; they do not pass th
 | `TALKIES=1` | `/talkies/` | nginx returns `404` |
 | `TALKIES_CUDA=1` | `/talkies-cuda/` | nginx returns `404` |
 
-Every route except `/healthz` requires `Authorization: Bearer $AIGATE_TOKEN` by default. `TALKIES_AUTH_TOKEN` and `TALKIES_CUDA_AUTH_TOKEN` optionally replace that shared key for the CPU and CUDA service respectively. The containers have no host port bindings; nginx is the only entry point.
+Every route except `/healthz` requires `Authorization: Bearer $AIGATE_TOKEN` by default. `TALKIES_AUTH_TOKEN` and `TALKIES_CUDA_AUTH_TOKEN` optionally replace that shared key for the CPU and CUDA service respectively. The bundled Talkies containers have no host port bindings. Use nginx to reach them from outside the stack.
 
 For example, query the CPU service without translating its upstream model slug:
 
@@ -28,6 +28,23 @@ curl http://localhost:4000/talkies/v1/models \
 ```
 
 The existing `/v1/audio/transcriptions`, `/v1/audio/speech`, and `/v1/audio/voices` gateway paths retain their LiteLLM/MCP behavior and aliases. Use the direct paths when an application needs a Talkies-specific endpoint or transport behavior.
+
+## Talkies in a separate stack
+
+Set either URL in Aigate's `.env` to enable that route and its LiteLLM and MCP integrations. Aigate's Make targets skip the matching local Talkies container when its URL is set, even if its local enable flag is still `1`. The two variants are independent.
+
+```dotenv
+TALKIES_URL=http://talkies-pool:8000
+TALKIES_CUDA_URL=https://speech.example.com
+```
+
+Use an HTTP(S) origin reachable from the Aigate containers, with no path, trailing slash, or credentials. A Compose service name works across stacks when the relevant containers share a Docker network. An HTTPS origin must have a certificate trusted by Aigate.
+
+Set Aigate's `TALKIES_AUTH_TOKEN` or `TALKIES_CUDA_AUTH_TOKEN` to match the external backend's bearer token. Direct routes forward the caller's token. LiteLLM uses the same configured origins for inference and automatic unloading. MCP also uses them for voice discovery, direct synthesis and the manual unload endpoints. Existing `MCP_TALKIES_URL` and `MCP_TALKIES_CUDA_URL` settings still override only MCP. Clear those overrides to use the common origins everywhere.
+
+When migrating an existing deployment, stop any old bundled Talkies containers before moving those workloads to the separate stack. Changing profiles skips creation on the next run and leaves already running containers in place.
+
+Existing model aliases still require the corresponding models on the external backend. If the origin is a load balancer, it owns routing and any replica-wide unload behavior. Aigate keeps its existing LiteLLM hardware coordination.
 
 ## Available models
 

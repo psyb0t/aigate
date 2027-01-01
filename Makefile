@@ -64,23 +64,31 @@ endif
 
 # imagies: opt-in with IMAGIES=1
 ifeq ($(strip $(IMAGIES)),1)
-  _PROFILES += imagies
+  ifeq ($(strip $(IMAGIES_URL)),)
+    _PROFILES += imagies
+  endif
 endif
 
 # imagies CUDA: opt-in with IMAGIES_CUDA=1
 ifeq ($(strip $(IMAGIES_CUDA)),1)
-  _PROFILES += imagies-cuda
+  ifeq ($(strip $(IMAGIES_CUDA_URL)),)
+    _PROFILES += imagies-cuda
+  endif
 endif
 
 # talkies: opt-in with TALKIES=1 (CPU — whisper + canary-180m ASR + Kokoro TTS)
 ifeq ($(strip $(TALKIES)),1)
-  _PROFILES += talkies
+  ifeq ($(strip $(TALKIES_URL)),)
+    _PROFILES += talkies
+  endif
 endif
 
 # talkies CUDA: opt-in with TALKIES_CUDA=1 (GPU — whisper + parakeet +
 # all canary ASR + Kokoro TTS)
 ifeq ($(strip $(TALKIES_CUDA)),1)
-  _PROFILES += talkies-cuda
+  ifeq ($(strip $(TALKIES_CUDA_URL)),)
+    _PROFILES += talkies-cuda
+  endif
 endif
 
 # librechat: opt-in with LIBRECHAT=1
@@ -135,22 +143,30 @@ endif
 
 # audiolla: opt-in with AUDIOLLA=1
 ifeq ($(strip $(AUDIOLLA)),1)
-  _PROFILES += audiolla
+  ifeq ($(strip $(AUDIOLLA_URL)),)
+    _PROFILES += audiolla
+  endif
 endif
 
 # audiolla CUDA: opt-in with AUDIOLLA_CUDA=1
 ifeq ($(strip $(AUDIOLLA_CUDA)),1)
-  _PROFILES += audiolla-cuda
+  ifeq ($(strip $(AUDIOLLA_CUDA_URL)),)
+    _PROFILES += audiolla-cuda
+  endif
 endif
 
 # flickies: opt-in with FLICKIES=1
 ifeq ($(strip $(FLICKIES)),1)
-  _PROFILES += flickies
+  ifeq ($(strip $(FLICKIES_URL)),)
+    _PROFILES += flickies
+  endif
 endif
 
 # flickies CUDA: opt-in with FLICKIES_CUDA=1
 ifeq ($(strip $(FLICKIES_CUDA)),1)
-  _PROFILES += flickies-cuda
+  ifeq ($(strip $(FLICKIES_CUDA_URL)),)
+    _PROFILES += flickies-cuda
+  endif
 endif
 
 # vllm (CPU): opt-in with VLLM=1
@@ -192,16 +208,13 @@ endif
 ifeq ($(strip $(OPENAI)),1)
   _HAS_MCP := 1
 endif
-ifeq ($(strip $(TALKIES)),1)
+ifneq ($(strip $(filter 1,$(TALKIES) $(TALKIES_CUDA)) $(TALKIES_URL) $(TALKIES_CUDA_URL)),)
   _HAS_MCP := 1
 endif
-ifeq ($(strip $(TALKIES_CUDA)),1)
+ifneq ($(strip $(filter 1,$(IMAGIES) $(IMAGIES_CUDA)) $(IMAGIES_URL) $(IMAGIES_CUDA_URL)),)
   _HAS_MCP := 1
 endif
-ifeq ($(strip $(IMAGIES)),1)
-  _HAS_MCP := 1
-endif
-ifeq ($(strip $(IMAGIES_CUDA)),1)
+ifneq ($(strip $(AUDIOLLA_URL) $(AUDIOLLA_CUDA_URL) $(FLICKIES_URL) $(FLICKIES_CUDA_URL)),)
   _HAS_MCP := 1
 endif
 ifeq ($(strip $(SEARXNG)),1)
@@ -265,6 +278,11 @@ build-config:
 		-w /workspace \
 		-e AIGATE_PROXY_SUBNET="$(or $(AIGATE_PROXY_SUBNET),172.30.255.240/29)" \
 		-e AIGATE_INGRESS_SUBNET="$(or $(AIGATE_INGRESS_SUBNET),172.30.255.232/29)" \
+		-e TALKIES -e TALKIES_URL -e TALKIES_CUDA -e TALKIES_CUDA_URL \
+		-e IMAGIES -e IMAGIES_URL -e IMAGIES_CUDA -e IMAGIES_CUDA_URL \
+		-e IMAGIES_AUTH_TOKEN -e IMAGIES_CUDA_AUTH_TOKEN \
+		-e AUDIOLLA -e AUDIOLLA_URL -e AUDIOLLA_CUDA -e AUDIOLLA_CUDA_URL \
+		-e FLICKIES -e FLICKIES_URL -e FLICKIES_CUDA -e FLICKIES_CUDA_URL \
 		python:3.12-alpine \
 		python3 litellm/build-config.py
 

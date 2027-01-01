@@ -123,6 +123,16 @@ services:
       TALKIES_AUTH_TOKEN: ${TALKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies}}
       TALKIES_CUDA_AUTH_TOKEN: ${TALKIES_CUDA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies-cuda}}
       DECIDEALOT_AUTH_TOKEN: ${DECIDEALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-decidealot}}
+      TALKIES_URL: ${TALKIES_URL:-http://talkies:8000}
+      TALKIES_CUDA_URL: ${TALKIES_CUDA_URL:-http://talkies-cuda:8000}
+      IMAGIES_URL: ${IMAGIES_URL:-http://imagies:7234}
+      IMAGIES_CUDA_URL: ${IMAGIES_CUDA_URL:-http://imagies-cuda:7234}
+      AUDIOLLA_URL: ${AUDIOLLA_URL:-http://audiolla:8000}
+      AUDIOLLA_CUDA_URL: ${AUDIOLLA_CUDA_URL:-http://audiolla-cuda:8000}
+      FLICKIES_URL: ${FLICKIES_URL:-http://flickies:8000}
+      FLICKIES_CUDA_URL: ${FLICKIES_CUDA_URL:-http://flickies-cuda:8000}
+      IMAGIES_AUTH_TOKEN: ${IMAGIES_AUTH_TOKEN:-}
+      IMAGIES_CUDA_AUTH_TOKEN: ${IMAGIES_CUDA_AUTH_TOKEN:-}
       # Agent API tokens LiteLLM sends to claudebox and pibox-zai. Each fallback
       # must match the one on the service's own *_API_MODE_TOKEN, or LiteLLM
       # gets a 401 and the request moves down the fallback chain.
@@ -1707,13 +1717,9 @@ services:
       # to empty in .env to fully disable execute_code regardless of
       # piston's state.
       PISTON_URL: ${MCP_PISTON_URL:-http://piston:2000}
-      # talkies CPU + CUDA base URLs. mcp's GET /v1/audio/voices route
-      # aggregates voices from whichever is reachable; if both are unset
-      # the merged-voices endpoint returns an empty list. In-network
-      # hostnames — same threat model as PISTON_URL above (mcp is on
-      # aigate-internal, talkies-* containers are on aigate-internal).
-      TALKIES_URL: ${MCP_TALKIES_URL:-http://talkies:8000}
-      TALKIES_CUDA_URL: ${MCP_TALKIES_CUDA_URL:-http://talkies-cuda:8000}
+      # Preserve legacy MCP-only overrides for existing deployments.
+      TALKIES_URL: ${MCP_TALKIES_URL:-${TALKIES_URL:-http://talkies:8000}}
+      TALKIES_CUDA_URL: ${MCP_TALKIES_CUDA_URL:-${TALKIES_CUDA_URL:-http://talkies-cuda:8000}}
       TALKIES_AUTH_TOKEN: ${TALKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies}}
       TALKIES_CUDA_AUTH_TOKEN: ${TALKIES_CUDA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-talkies-cuda}}
       # Bearer token used by /v1/unload/{cuda,cpu} to authenticate
@@ -1726,9 +1732,21 @@ services:
       # POST /v1/models/unload. Fallbacks match their services.
       PREDICTALOT_AUTH_TOKEN: ${PREDICTALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-predictalot}}
       DECIDEALOT_AUTH_TOKEN: ${DECIDEALOT_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-decidealot}}
+      IMAGIES_URL: ${IMAGIES_URL:-http://imagies:7234}
+      IMAGIES_CUDA_URL: ${IMAGIES_CUDA_URL:-http://imagies-cuda:7234}
+      AUDIOLLA_URL: ${AUDIOLLA_URL:-http://audiolla:8000}
+      AUDIOLLA_CUDA_URL: ${AUDIOLLA_CUDA_URL:-http://audiolla-cuda:8000}
+      FLICKIES_URL: ${FLICKIES_URL:-http://flickies:8000}
+      FLICKIES_CUDA_URL: ${FLICKIES_CUDA_URL:-http://flickies-cuda:8000}
+      IMAGIES_AUTH_TOKEN: ${IMAGIES_AUTH_TOKEN:-}
+      IMAGIES_CUDA_AUTH_TOKEN: ${IMAGIES_CUDA_AUTH_TOKEN:-}
+      AUDIOLLA_AUTH_TOKEN: ${AUDIOLLA_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-audiolla}}
+      FLICKIES_AUTH_TOKEN: ${FLICKIES_AUTH_TOKEN:-${AIGATE_TOKEN:-lulz-4-security-flickies}}
       # The upscale_image tools register for the enabled Imagies profiles.
       IMAGIES: ${IMAGIES:-}
+      IMAGIES_EXTERNAL_URL: ${IMAGIES_URL:-}
       IMAGIES_CUDA: ${IMAGIES_CUDA:-}
+      IMAGIES_CUDA_EXTERNAL_URL: ${IMAGIES_CUDA_URL:-}
       IMAGIES_UPSCALERS: ${IMAGIES_UPSCALERS:-realesrgan-x4plus}
       IMAGIES_CUDA_UPSCALERS: ${IMAGIES_CUDA_UPSCALERS:-realesrgan-x4plus}
     depends_on:
@@ -2226,23 +2244,24 @@ configs:
               proxy_cache off;
           }
 
-          # talkies — raw upstream API. Keep a disabled profile invisible
-          # instead of exposing a route which would fail against a missing
-          # container. Talkies owns bearer authentication (AIGATE_TOKEN by
-          # default) and accepts both HTTP and live-ASR WebSocket traffic.
+          # Talkies owns bearer authentication on both local and external routes.
+          # An external origin also enables the route when the local profile is off.
           location /talkies/ {
-              set $$talkies_enabled "${TALKIES:-0}";
-              if ($$talkies_enabled != "1") {
+              set $$talkies_enabled "${TALKIES:-0}:${TALKIES_URL:-}";
+              if ($$talkies_enabled !~ "^(1:|[^:]*:.+)$$") {
                   return 404;
               }
               client_max_body_size ${TALKIES_MAX_UPLOAD_BYTES:-104857600};
-              set $$upstream_talkies http://talkies:8000;
+              set $$upstream_talkies "${TALKIES_URL:-http://talkies:8000}";
               rewrite ^/talkies/(.*) /$$1 break;
               proxy_pass $$upstream_talkies;
               proxy_http_version 1.1;
               proxy_set_header Upgrade $$http_upgrade;
               proxy_set_header Connection $$talkies_connection;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$talkies_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2258,18 +2277,21 @@ configs:
           # talkies-cuda — raw CUDA sibling. The profile gate is independent
           # from CPU Talkies so CPU-only deployments never advertise GPU APIs.
           location /talkies-cuda/ {
-              set $$talkies_cuda_enabled "${TALKIES_CUDA:-0}";
-              if ($$talkies_cuda_enabled != "1") {
+              set $$talkies_cuda_enabled "${TALKIES_CUDA:-0}:${TALKIES_CUDA_URL:-}";
+              if ($$talkies_cuda_enabled !~ "^(1:|[^:]*:.+)$$") {
                   return 404;
               }
               client_max_body_size ${TALKIES_CUDA_MAX_UPLOAD_BYTES:-104857600};
-              set $$upstream_talkies_cuda http://talkies-cuda:8000;
+              set $$upstream_talkies_cuda "${TALKIES_CUDA_URL:-http://talkies-cuda:8000}";
               rewrite ^/talkies-cuda/(.*) /$$1 break;
               proxy_pass $$upstream_talkies_cuda;
               proxy_http_version 1.1;
               proxy_set_header Upgrade $$http_upgrade;
               proxy_set_header Connection $$talkies_connection;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$talkies_cuda_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2284,11 +2306,15 @@ configs:
 
           # audiolla — self-hosted audio-production API (direct route, not via LiteLLM)
           location /audiolla/ {
+              set $$media_external_origin "${AUDIOLLA_URL:-}";
               client_max_body_size ${AUDIOLLA_MAX_UPLOAD_BYTES:-209715200};
-              set $$upstream_audiolla http://audiolla:8000;
+              set $$upstream_audiolla "${AUDIOLLA_URL:-http://audiolla:8000}";
               rewrite ^/audiolla/(.*) /$$1 break;
               proxy_pass $$upstream_audiolla;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$media_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2303,11 +2329,15 @@ configs:
 
           # audiolla-cuda — GPU sibling on its own route + alias
           location /audiolla-cuda/ {
+              set $$media_external_origin "${AUDIOLLA_CUDA_URL:-}";
               client_max_body_size ${AUDIOLLA_MAX_UPLOAD_BYTES:-209715200};
-              set $$upstream_audiolla_cuda http://audiolla-cuda:8000;
+              set $$upstream_audiolla_cuda "${AUDIOLLA_CUDA_URL:-http://audiolla-cuda:8000}";
               rewrite ^/audiolla-cuda/(.*) /$$1 break;
               proxy_pass $$upstream_audiolla_cuda;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$media_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2322,11 +2352,15 @@ configs:
 
           # flickies — self-hosted video toolkit (direct route, not via LiteLLM)
           location /flickies/ {
+              set $$media_external_origin "${FLICKIES_URL:-}";
               client_max_body_size ${FLICKIES_MAX_UPLOAD_BYTES:-524288000};
-              set $$upstream_flickies http://flickies:8000;
+              set $$upstream_flickies "${FLICKIES_URL:-http://flickies:8000}";
               rewrite ^/flickies/(.*) /$$1 break;
               proxy_pass $$upstream_flickies;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$media_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2341,11 +2375,15 @@ configs:
 
           # flickies-cuda — GPU sibling on its own route + alias
           location /flickies-cuda/ {
+              set $$media_external_origin "${FLICKIES_CUDA_URL:-}";
               client_max_body_size ${FLICKIES_MAX_UPLOAD_BYTES:-524288000};
-              set $$upstream_flickies_cuda http://flickies-cuda:8000;
+              set $$upstream_flickies_cuda "${FLICKIES_CUDA_URL:-http://flickies-cuda:8000}";
               rewrite ^/flickies-cuda/(.*) /$$1 break;
               proxy_pass $$upstream_flickies_cuda;
-              proxy_set_header Host $$http_host;
+              proxy_set_header Host $$media_upstream_host;
+              proxy_ssl_server_name on;
+              proxy_ssl_verify on;
+              proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
               proxy_set_header X-Real-IP $$remote_addr;
               proxy_set_header X-Forwarded-For $$remote_addr;
               proxy_set_header X-Forwarded-Proto $$aigate_forwarded_proto;
@@ -2662,6 +2700,20 @@ configs:
       upstream mcp_backend {
           zone mcp_backend 64k;
           server mcp:8000 resolve;
+      }
+
+      map "${TALKIES_URL:-}" $$talkies_upstream_host {
+          "" $$http_host;
+          default $$proxy_host;
+      }
+      map "${TALKIES_CUDA_URL:-}" $$talkies_cuda_upstream_host {
+          "" $$http_host;
+          default $$proxy_host;
+      }
+
+      map $$media_external_origin $$media_upstream_host {
+          "" $$http_host;
+          default $$proxy_host;
       }
 
       map $$http_upgrade $$talkies_connection {

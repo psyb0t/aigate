@@ -1,5 +1,6 @@
 """Check provider activation and the resulting LiteLLM configuration."""
 
+import os
 import runpy
 import shutil
 import subprocess
@@ -115,6 +116,96 @@ class ImagiesActivationTest(unittest.TestCase):
                 for device, service in (("cpu", "imagies"), ("cuda", "imagies-cuda")):
                     self.assertEqual(f"http://{service}:7234/v1" in generated, device in enabled)
                 self.assertNotIn("local-sdcpp-", generated)
+
+
+class MediaOriginTest(unittest.TestCase):
+    def generate_config(self, settings, overrides=None):
+        repository = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            litellm = workspace / "litellm"
+            shutil.copytree(repository / "litellm/config", litellm / "config")
+            shutil.copyfile(
+                repository / "litellm/build-config.py", litellm / "build-config.py"
+            )
+            (workspace / ".env").write_text(settings, encoding="utf-8")
+            env = dict(os.environ)
+            for flag in BUILD_CONFIG["MEDIA_FLAGS"]:
+                for key in (flag, f"{flag}_URL", f"{flag}_AUTH_TOKEN"):
+                    env.pop(key, None)
+            env.update(overrides or {})
+            result = subprocess.run(
+                [sys.executable, str(litellm / "build-config.py")],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+            output = litellm / "config.yaml"
+            return result, output.read_text(encoding="utf-8") if output.exists() else ""
+
+    def test_external_cpu_and_local_cuda_use_independent_origins(self):
+        result, config = self.generate_config(
+            "TALKIES_URL=http://ignored.example:8000\nTALKIES_CUDA=1\n",
+            {"TALKIES_URL": "https://speech.example"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('api_base: "https://speech.example/v1"', config)
+        self.assertIn("api_base: http://talkies-cuda:8000/v1", config)
+        self.assertNotIn("api_base: http://talkies:8000/v1", config)
+        self.assertNotIn("ignored.example", config)
+
+    def test_external_cuda_enables_mcp_and_preserves_cpu_opt_out(self):
+        result, config = self.generate_config(
+            "TALKIES_CUDA_URL=http://speech-cuda.example:8000\n"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('api_base: "http://speech-cuda.example:8000/v1"', config)
+        self.assertIn("mcp_servers:", config)
+        self.assertNotIn("api_base: http://talkies:8000/v1", config)
+
+    def test_external_media_keeps_local_variants_and_rewrites_mcp_origins(self):
+        result, config = self.generate_config(
+            "IMAGIES=1\n"
+            "IMAGIES_CUDA_URL=https://images.example\n"
+            "IMAGIES_CUDA_AUTH_TOKEN=example-test-token\n"
+            "AUDIOLLA_URL=http://audio.example:8000\n"
+            "AUDIOLLA_CUDA=1\n"
+            "FLICKIES_CUDA_URL=https://video.example\n"
+            "FLICKIES=1\n"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("api_base: http://imagies:7234/v1", config)
+        self.assertIn('api_base: "https://images.example/v1"', config)
+        self.assertIn("api_key: os.environ/IMAGIES_CUDA_AUTH_TOKEN", config)
+        self.assertNotIn("example-test-token", config)
+        for origin in (
+            "http://audio.example:8000", "http://audiolla-cuda:8000",
+            "https://video.example", "http://flickies:8000",
+        ):
+            self.assertIn(f'url: "{origin}/v1/mcp/"', config)
+
+    def test_flickies_url_alone_enables_native_mcp_and_operator_endpoints(self):
+        result, config = self.generate_config("FLICKIES_URL=http://video.example:8000\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('url: "http://video.example:8000/v1/mcp/"', config)
+        self.assertIn("mcp_tools:", config)
+        self.assertNotIn("flickies_cuda:", config)
+
+    def test_invalid_origins_fail_without_echoing_credentials(self):
+        for origin in (
+            "ftp://speech.example",
+            "https://speech.example/v1",
+            "https://speech.example/",
+            "https://speech.example:65536",
+            "https://user:example-password@speech.example",
+        ):
+            with self.subTest(origin=origin):
+                result, config = self.generate_config(f"TALKIES_URL={origin}\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("TALKIES_URL must be an HTTP(S) origin", result.stderr)
+                self.assertNotIn(origin, result.stderr)
+                self.assertEqual(config, "")
 
 
 if __name__ == "__main__":

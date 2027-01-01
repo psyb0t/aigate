@@ -13,6 +13,8 @@ import time
 import urllib.parse
 import uuid
 
+from functools import partial
+
 import httpx
 
 from mcp.server.fastmcp import FastMCP
@@ -79,7 +81,7 @@ upscale_backends = [
         _configured_upscalers(upscalers_env),
     )
     for tool, device, flag, upscalers_env, url_env, default_url in IMAGIES_UPSCALE_TOOLS
-    if os.environ.get(flag, "").strip() == "1"
+    if (os.environ.get(flag, "").strip() == "1" or os.environ.get(f"{flag}_EXTERNAL_URL"))
     and os.environ.get(upscalers_env, "").strip() != UPSCALERS_DISABLED
 ]
 
@@ -533,8 +535,11 @@ async def _upscale_on_imagies(
     model: str,
     scale: float | None,
     output_format: str,
+    *,
+    is_cuda: bool = False,
 ) -> tuple[dict, bytes, str]:
-    async with httpx.AsyncClient(timeout=UPSCALE_TIMEOUT_SECONDS) as client:
+    headers = _imagies_headers(is_cuda)
+    async with httpx.AsyncClient(timeout=UPSCALE_TIMEOUT_SECONDS, headers=headers) as client:
         available = await _enabled_upscalers(client, base)
         if not available:
             raise UpscaleError("Imagies has no upscalers enabled or is not reachable")
@@ -608,7 +613,9 @@ def _register_upscale_tool(
             return reply({"error": "storage is not configured, so there is nowhere to put the result"})
         try:
             source = await _fetch_source(image_url)
-            asset, image, model = await _upscale_on_imagies(base, source, model, scale, output_format)
+            asset, image, model = await _upscale_on_imagies(
+                base, source, model, scale, output_format, is_cuda=device == "CUDA",
+            )
         except UpscaleError as exc:
             return reply({"error": str(exc)})
         except httpx.HTTPError as exc:
@@ -1185,8 +1192,13 @@ MODELS_UNLOAD_PATH = "/v1/models/unload"
 _IMAGIES_MODEL_PATH = "/v1/generation/engines/sdcpp/model"
 
 
-def _bearer_headers() -> dict:
-    return {"Authorization": f"Bearer {AIGATE_TOKEN}"} if AIGATE_TOKEN else {}
+def _bearer_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def _imagies_headers(is_cuda: bool) -> dict:
+    token_env = "IMAGIES_CUDA_AUTH_TOKEN" if is_cuda else "IMAGIES_AUTH_TOKEN"
+    return _bearer_headers(os.environ.get(token_env, ""))
 
 
 async def _unload_ollama(client: httpx.AsyncClient, base: str) -> dict:
@@ -1230,12 +1242,15 @@ async def _unload_media(
         return {"status": "error", "error": str(exc)}
 
 
-async def _unload_imagies(client: httpx.AsyncClient, base: str) -> dict:
-    result = await _unload_media(client, base)
+async def _unload_imagies(
+    client: httpx.AsyncClient, base: str, *, is_cuda: bool = False,
+) -> dict:
+    headers = _imagies_headers(is_cuda)
+    result = await _unload_media(client, base, headers)
     if result is not None:
         return result
     try:
-        response = await client.delete(f"{base}{_IMAGIES_MODEL_PATH}")
+        response = await client.delete(f"{base}{_IMAGIES_MODEL_PATH}", headers=headers)
         if response.status_code == 409:
             return {"status": "busy", "http": 409}
         return {"status": "ok" if response.is_success else "error", "http": response.status_code}
@@ -1284,12 +1299,14 @@ async def _unload_talkies_cuda(client: httpx.AsyncClient, base: str) -> dict:
 
 
 async def _unload_audiolla(client: httpx.AsyncClient, base: str) -> dict:
-    result = await _unload_media(client, base, _bearer_headers())
+    token = os.environ.get("AUDIOLLA_AUTH_TOKEN") or AIGATE_TOKEN
+    result = await _unload_media(client, base, _bearer_headers(token))
     return result if result is not None else {"status": "error", "error": "unload unavailable"}
 
 
 async def _unload_flickies(client: httpx.AsyncClient, base: str) -> dict:
-    headers = _bearer_headers()
+    token = os.environ.get("FLICKIES_AUTH_TOKEN") or AIGATE_TOKEN
+    headers = _bearer_headers(token)
     result = await _unload_media(client, base, headers)
     if result is not None:
         return result
@@ -1358,7 +1375,7 @@ async def _unload_decidealot(client: httpx.AsyncClient, base: str) -> dict:
 # Per-hardware-class fan-out plan. (label, url, unload_fn).
 _UNLOAD_PLAN_CUDA = [
     ("ollama-cuda", OLLAMA_CUDA_URL, _unload_ollama),
-    ("imagies-cuda", IMAGIES_CUDA_URL, _unload_imagies),
+    ("imagies-cuda", IMAGIES_CUDA_URL, partial(_unload_imagies, is_cuda=True)),
     ("talkies-cuda", TALKIES_CUDA_URL, _unload_talkies_cuda),
     ("vllm-cuda", VLLM_CUDA_URL, _unload_api_ps),
     ("llamacpp-cuda", LLAMACPP_CUDA_URL, _unload_api_ps),
